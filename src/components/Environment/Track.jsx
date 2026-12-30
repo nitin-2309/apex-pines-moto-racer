@@ -125,45 +125,15 @@ export default function Track({ wetness = 1.0 }) {
 
   return (
     <group>
-      {/* Muddy Forest Trail Surface */}
+      {/* Organic Single-Track Forest Dirt Trail */}
       <mesh geometry={roadGeometry} receiveShadow>
         <meshStandardMaterial
           map={roadTexture}
-          roughness={wetness > 0.7 ? 0.32 : 0.58}
-          metalness={wetness > 0.7 ? 0.22 : 0.1}
-          envMapIntensity={wetness > 0.7 ? 1.5 : 0.9}
+          roughness={wetness > 0.7 ? 0.42 : 0.78}
+          metalness={0.05}
+          envMapIntensity={0.6}
         />
       </mesh>
-
-      {/* Muddy Gravel Shoulders */}
-      <mesh geometry={leftCurbGeometry} receiveShadow>
-        <meshStandardMaterial color="#382c21" roughness={0.95} />
-      </mesh>
-      <mesh geometry={rightCurbGeometry} receiveShadow>
-        <meshStandardMaterial color="#382c21" roughness={0.95} />
-      </mesh>
-
-      {/* Trackside Wooden/Reflective Marker Posts */}
-      {postData.map((post, idx) => (
-        <group
-          key={idx}
-          position={[post.pos.x, post.pos.y + 0.45, post.pos.z]}
-          rotation={[0, post.rotY, 0]}
-        >
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[0.16, 0.95, 0.16]} />
-            <meshStandardMaterial color="#4a3828" roughness={0.85} />
-          </mesh>
-          <mesh position={[0, 0.28, 0]}>
-            <boxGeometry args={[0.18, 0.14, 0.18]} />
-            <meshStandardMaterial
-              color="#ff8800"
-              emissive="#ff5500"
-              emissiveIntensity={0.6}
-            />
-          </mesh>
-        </group>
-      ))}
 
       {/* Sharp U-Turn Rally Chevron Signs */}
       {chevronData.map((c, idx) => (

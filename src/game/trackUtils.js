@@ -172,7 +172,7 @@ export function getPuddleWorldData() {
 export const PUDDLES = getPuddleWorldData();
 
 /**
- * Procedural muddy forest rally road texture with tire ruts, wet mud sheen, and gravel grain
+ * Procedural pine-needle & earthy dirt-bike single-track trail texture
  */
 export function createRoadTexture(wetness = 1.0) {
   const canvas = document.createElement('canvas');
@@ -180,66 +180,66 @@ export function createRoadTexture(wetness = 1.0) {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  // Rich earthy mud & packed dirt base
-  ctx.fillStyle = wetness > 0.7 ? '#3b2b1e' : '#4f3a29';
+  // Warm earthy pine-needle dirt base
+  ctx.fillStyle = wetness > 0.7 ? '#4d331d' : '#634327';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Gravel, soil, and pebble grain
-  for (let i = 0; i < 20000; i++) {
+  // Pine needles, soil, and pebble texture
+  for (let i = 0; i < 22000; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
     const tone = Math.random();
-    if (tone < 0.45) {
-      const r = 42 + Math.floor(Math.random() * 28);
-      const g = 30 + Math.floor(Math.random() * 20);
-      const b = 20 + Math.floor(Math.random() * 14);
+    if (tone < 0.5) {
+      const r = 68 + Math.floor(Math.random() * 34);
+      const g = 45 + Math.floor(Math.random() * 24);
+      const b = 24 + Math.floor(Math.random() * 14);
       ctx.fillStyle = `rgb(${r},${g},${b})`;
     } else {
-      const r = 74 + Math.floor(Math.random() * 34);
-      const g = 55 + Math.floor(Math.random() * 26);
-      const b = 38 + Math.floor(Math.random() * 20);
+      const r = 98 + Math.floor(Math.random() * 36);
+      const g = 68 + Math.floor(Math.random() * 26);
+      const b = 38 + Math.floor(Math.random() * 18);
       ctx.fillStyle = `rgb(${r},${g},${b})`;
     }
-    ctx.fillRect(x, y, 2 + Math.random() * 2, 2 + Math.random() * 2);
+    ctx.fillRect(x, y, 2 + Math.random() * 2, 2 + Math.random() * 3);
   }
 
-  // Organic mud patches along the trail
-  for (let i = 0; i < 36; i++) {
-    const x = 40 + Math.random() * 432;
+  // Organic damp earth patches
+  for (let i = 0; i < 32; i++) {
+    const x = 60 + Math.random() * 392;
     const y = Math.random() * 512;
-    const rx = 18 + Math.random() * 45;
-    const ry = 28 + Math.random() * 65;
+    const rx = 16 + Math.random() * 40;
+    const ry = 26 + Math.random() * 60;
     const grad = ctx.createRadialGradient(x, y, 2, x, y, Math.max(rx, ry));
-    grad.addColorStop(0, `rgba(28, 19, 12, ${0.55 + wetness * 0.25})`);
-    grad.addColorStop(1, 'rgba(28, 19, 12, 0)');
+    grad.addColorStop(0, `rgba(42, 26, 14, ${0.48 + wetness * 0.2})`);
+    grad.addColorStop(1, 'rgba(42, 26, 14, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Single central worn dirt-bike rut
-  const centerRut = ctx.createLinearGradient(170, 0, 342, 0);
-  centerRut.addColorStop(0, 'rgba(22,15,9,0)');
-  centerRut.addColorStop(0.5, `rgba(18,12,7,${0.58 + wetness * 0.24})`);
-  centerRut.addColorStop(1, 'rgba(22,15,9,0)');
+  // Single central worn dirt-bike footpath rut
+  const centerRut = ctx.createLinearGradient(175, 0, 337, 0);
+  centerRut.addColorStop(0, 'rgba(34,21,11,0)');
+  centerRut.addColorStop(0.5, `rgba(34,21,11,${0.55 + wetness * 0.2})`);
+  centerRut.addColorStop(1, 'rgba(34,21,11,0)');
   ctx.fillStyle = centerRut;
-  ctx.fillRect(170, 0, 172, 512);
+  ctx.fillRect(175, 0, 162, 512);
 
-  // Soft mossy/grassy forest edges blending into terrain
-  const leftShoulder = ctx.createLinearGradient(0, 0, 95, 0);
-  leftShoulder.addColorStop(0, 'rgba(37, 61, 30, 0.98)');
-  leftShoulder.addColorStop(0.6, 'rgba(37, 61, 30, 0.55)');
-  leftShoulder.addColorStop(1, 'rgba(37, 61, 30, 0)');
+  // Lush mossy green edges blending organically into the forest floor
+  const leftShoulder = ctx.createLinearGradient(0, 0, 115, 0);
+  leftShoulder.addColorStop(0, 'rgba(66, 98, 32, 0.98)');
+  leftShoulder.addColorStop(0.55, 'rgba(58, 86, 28, 0.6)');
+  leftShoulder.addColorStop(1, 'rgba(58, 86, 28, 0)');
   ctx.fillStyle = leftShoulder;
-  ctx.fillRect(0, 0, 95, 512);
+  ctx.fillRect(0, 0, 115, 512);
 
-  const rightShoulder = ctx.createLinearGradient(417, 0, 512, 0);
-  rightShoulder.addColorStop(0, 'rgba(37, 61, 30, 0)');
-  rightShoulder.addColorStop(0.4, 'rgba(37, 61, 30, 0.55)');
-  rightShoulder.addColorStop(1, 'rgba(37, 61, 30, 0.98)');
+  const rightShoulder = ctx.createLinearGradient(397, 0, 512, 0);
+  rightShoulder.addColorStop(0, 'rgba(58, 86, 28, 0)');
+  rightShoulder.addColorStop(0.45, 'rgba(58, 86, 28, 0.6)');
+  rightShoulder.addColorStop(1, 'rgba(66, 98, 32, 0.98)');
   ctx.fillStyle = rightShoulder;
-  ctx.fillRect(417, 0, 95, 512);
+  ctx.fillRect(397, 0, 115, 512);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
@@ -250,7 +250,7 @@ export function createRoadTexture(wetness = 1.0) {
 }
 
 /**
- * Procedural lush forest floor / moss & grass texture
+ * Procedural lush mossy forest floor with fallen pine needles
  */
 export function createGroundTexture() {
   const canvas = document.createElement('canvas');
@@ -258,23 +258,75 @@ export function createGroundTexture() {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#253d1e';
+  ctx.fillStyle = '#3b5820';
   ctx.fillRect(0, 0, 512, 512);
 
-  for (let i = 0; i < 20000; i++) {
+  for (let i = 0; i < 22000; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
-    const r = 24 + Math.floor(Math.random() * 32);
-    const g = 48 + Math.floor(Math.random() * 44);
-    const b = 18 + Math.floor(Math.random() * 22);
-    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    if (Math.random() < 0.72) {
+      // Bright moss & fern greens
+      const r = 48 + Math.floor(Math.random() * 48);
+      const g = 78 + Math.floor(Math.random() * 64);
+      const b = 22 + Math.floor(Math.random() * 24);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+    } else {
+      // Fallen brown pine needles
+      const r = 74 + Math.floor(Math.random() * 32);
+      const g = 50 + Math.floor(Math.random() * 22);
+      const b = 24 + Math.floor(Math.random() * 14);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+    }
     ctx.fillRect(x, y, 3, 3);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(36, 36);
+  tex.repeat.set(42, 42);
+  return tex;
+}
+
+/**
+ * Procedural vertical tree bark texture with green moss patches
+ */
+export function createBarkTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#3d2c1e';
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Vertical bark ridges
+  for (let i = 0; i < 1600; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 512;
+    const w = 2 + Math.random() * 5;
+    const h = 18 + Math.random() * 50;
+    const dark = Math.random() > 0.45;
+    ctx.fillStyle = dark ? 'rgba(28, 19, 12, 0.55)' : 'rgba(84, 62, 44, 0.45)';
+    ctx.fillRect(x, y, w, h);
+  }
+
+  // Natural moss patches on lower/mid trunk
+  for (let i = 0; i < 28; i++) {
+    const x = Math.random() * 256;
+    const y = 180 + Math.random() * 332;
+    const r = 10 + Math.random() * 28;
+    const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
+    grad.addColorStop(0, 'rgba(82, 124, 34, 0.72)');
+    grad.addColorStop(1, 'rgba(82, 124, 34, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
 

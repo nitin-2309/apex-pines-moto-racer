@@ -218,6 +218,49 @@ function DirtKickupSystem({ raceStateRef }) {
   );
 }
 
+function SunbeamsSystem({ raceStateRef, enabled }) {
+  const groupRef = useRef();
+  const beamOffsets = useMemo(
+    () => [
+      { x: -6, z: -18, s: 1.0 },
+      { x: 7, z: -32, s: 1.3 },
+      { x: -4, z: -48, s: 1.1 },
+      { x: 9, z: -12, s: 0.9 },
+    ],
+    []
+  );
+
+  useFrame(() => {
+    if (!groupRef.current || !raceStateRef.current || !enabled) return;
+    const p = raceStateRef.current.playerPos;
+    groupRef.current.position.set(p.x, p.y, p.z);
+  });
+
+  if (!enabled) return null;
+
+  return (
+    <group ref={groupRef}>
+      {beamOffsets.map((b, i) => (
+        <mesh
+          key={i}
+          position={[b.x, 9, b.z]}
+          rotation={[0.28, 0.15, -0.32]}
+        >
+          <cylinderGeometry args={[0.8 * b.s, 3.6 * b.s, 22, 10, 1, true]} />
+          <meshBasicMaterial
+            color="#fff6c9"
+            transparent
+            opacity={0.075}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+            blending={THREE.AdditiveBlending}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export default function WeatherAndLighting({ weather, raceStateRef }) {
   const sunLightRef = useRef();
   const sunTargetRef = useRef();
@@ -255,7 +298,7 @@ export default function WeatherAndLighting({ weather, raceStateRef }) {
 
       {/* Natural Hemisphere Ambient Light */}
       <hemisphereLight
-        args={[weather.sunColor, '#273a22', weather.ambientIntensity]}
+        args={[weather.sunColor, '#3b5820', weather.ambientIntensity]}
       />
 
       {/* Focused Directional Sun Light casting crisp tree & rider shadows */}
@@ -297,7 +340,8 @@ export default function WeatherAndLighting({ weather, raceStateRef }) {
         />
       </Environment>
 
-      {/* Rain, Muddy Puddle Splash & Rear-Tire Dirt Kick-up Particles */}
+      {/* Sunlight Shafts, Rain, Muddy Puddle Splash & Rear-Tire Dirt Kick-up */}
+      <SunbeamsSystem raceStateRef={raceStateRef} enabled={Boolean(weather.isDay)} />
       <RainSystem count={weather.rainCount} />
       <PuddleSplashSystem raceStateRef={raceStateRef} />
       <DirtKickupSystem raceStateRef={raceStateRef} />

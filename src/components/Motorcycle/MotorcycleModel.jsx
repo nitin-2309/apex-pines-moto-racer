@@ -115,7 +115,22 @@ export default function MotorcycleModel({
             <cylinderGeometry args={[0.165, 0.165, 0.022, 18]} />
             <meshStandardMaterial color="#b8c0cc" metalness={0.92} roughness={0.18} />
           </mesh>
+          <mesh position={[-0.1, 0.12, -0.05]}>
+            <boxGeometry args={[0.045, 0.08, 0.07]} />
+            <meshStandardMaterial color="#d4af37" metalness={0.7} roughness={0.3} />
+          </mesh>
+          {/* Rear Sprocket */}
+          <mesh position={[0.11, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.14, 0.14, 0.018, 18]} />
+            <meshStandardMaterial color="#555c68" metalness={0.85} roughness={0.3} />
+          </mesh>
         </group>
+
+        {/* Drive Chain */}
+        <mesh position={[0.115, 0.42, 0.42]} rotation={[0.12, 0, 0]}>
+          <boxGeometry args={[0.018, 0.035, 0.68]} />
+          <meshStandardMaterial color="#2a2d34" metalness={0.8} roughness={0.4} />
+        </mesh>
 
         {/* Rear Swingarm & Mono-Shock */}
         <mesh position={[0.125, 0.39, 0.44]} rotation={[0.14, 0, 0]} castShadow>
@@ -131,10 +146,19 @@ export default function MotorcycleModel({
           <meshStandardMaterial color="#ff3b30" metalness={0.45} roughness={0.32} />
         </mesh>
 
-        {/* === CHASSIS, ENGINE & TWIN EXHAUST === */}
+        {/* === CHASSIS, ENGINE & SWEPT EXHAUST === */}
         <mesh position={[0, 0.47, 0.02]} castShadow>
-          <boxGeometry args={[0.34, 0.34, 0.48]} />
+          <boxGeometry args={[0.32, 0.32, 0.46]} />
           <meshStandardMaterial color="#2a2e36" metalness={0.78} roughness={0.36} />
+        </mesh>
+        {/* Cylinder Head & Crankcase Cover */}
+        <mesh position={[0, 0.64, -0.1]} rotation={[0.22, 0, 0]} castShadow>
+          <boxGeometry args={[0.22, 0.18, 0.2]} />
+          <meshStandardMaterial color="#969ea8" metalness={0.8} roughness={0.32} />
+        </mesh>
+        <mesh position={[0.17, 0.43, 0.04]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.11, 0.11, 0.04, 14]} />
+          <meshStandardMaterial color="#3c424d" metalness={0.85} roughness={0.25} />
         </mesh>
         {/* Sump / Skid Plate */}
         <mesh position={[0, 0.28, -0.06]} rotation={[0.18, 0, 0]} castShadow>
@@ -146,7 +170,11 @@ export default function MotorcycleModel({
           <boxGeometry args={[0.28, 0.13, 0.8]} />
           <meshStandardMaterial color="#1f2329" metalness={0.7} roughness={0.35} />
         </mesh>
-        {/* High-Mount Exhaust Muffler */}
+        {/* Swept Titanium Exhaust Header + High-Mount Muffler */}
+        <mesh position={[0.18, 0.48, 0.05]} rotation={[0.42, 0.06, 0]}>
+          <cylinderGeometry args={[0.026, 0.026, 0.56, 8]} />
+          <meshStandardMaterial color="#b89f7d" metalness={0.9} roughness={0.24} />
+        </mesh>
         <mesh position={[0.2, 0.62, 0.56]} rotation={[0.24, 0.04, 0]} castShadow>
           <cylinderGeometry args={[0.055, 0.045, 0.58, 12]} />
           <meshStandardMaterial color="#c0c8d4" metalness={0.92} roughness={0.18} />
