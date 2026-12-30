@@ -219,11 +219,14 @@ export default function PlayerBike({
       if (phys.crashTimer <= 0) {
         const cp = getCheckpointTransform(phys.lastCheckpointT);
         phys.pos.copy(cp.pos);
+        phys.t = cp.t;
         phys.yaw = cp.yaw;
         phys.vel.set(0, 0, 0);
         phys.speed = 0;
         phys.steerInput = 0;
         phys.grounded = true;
+        phys.airTime = 0;
+        phys.fallStartY = cp.pos.y;
         phys.airPitch = 0;
         phys.airRoll = 0;
         phys.crashed = false;
@@ -233,7 +236,6 @@ export default function PlayerBike({
         raceStateRef.current.playerCrashed = phys.crashed;
         raceStateRef.current.crashReason = phys.crashReason;
       }
-      // Keep camera watching the crashed bike
       _camTargetPos.set(phys.pos.x + 5, phys.pos.y + 3.2, phys.pos.z + 5);
       camera.position.lerp(_camTargetPos, 1 - Math.exp(-4 * dt));
       camera.lookAt(phys.pos.x, phys.pos.y + 0.6, phys.pos.z);
@@ -245,7 +247,7 @@ export default function PlayerBike({
     const grip = weather.gripMultiplier;
 
     // Sample world ground (asphalt road, puddle, gravel shoulder, grass, or steep cliff)
-    const ground = sampleWorldGround(phys.pos.x, phys.pos.z, phys.t);
+    const ground = sampleWorldGround(phys.pos.x, phys.pos.z, phys.t, phys.pos.y);
     phys.surfaceType = ground.surfaceType;
 
     // Surface-specific grip & rolling drag
@@ -356,14 +358,14 @@ export default function PlayerBike({
       phys.pos.y += phys.vel.y * subDt;
       phys.pos.z += phys.vel.z * subDt;
 
-      latestGround = sampleWorldGround(phys.pos.x, phys.pos.z, phys.t);
+      latestGround = sampleWorldGround(phys.pos.x, phys.pos.z, phys.t, phys.pos.y);
       phys.t = latestGround.trackInfo.t;
 
       // Ground contact vs True Cliff Free Fall detection
       const heightAboveGround = phys.pos.y - latestGround.groundY;
 
       if (phys.grounded) {
-        if (heightAboveGround <= 1.8) {
+        if (heightAboveGround <= 2.4) {
           // Normal road/slope contact (handles steep downhill grades smoothly without false free-fall!)
           phys.pos.y = latestGround.groundY;
           phys.vel.y = 0;
@@ -371,7 +373,7 @@ export default function PlayerBike({
           phys.airPitch = THREE.MathUtils.lerp(phys.airPitch, 0, subDt * 10);
           phys.airRoll = THREE.MathUtils.lerp(phys.airRoll, 0, subDt * 10);
         } else {
-          // Crossed a genuine steep cliff drop-off (> 1.8m drop) -> enter free fall!
+          // Crossed a genuine steep cliff drop-off (> 2.4m drop) -> enter free fall!
           phys.grounded = false;
           phys.airTime = 0;
           phys.fallStartY = phys.pos.y;
@@ -385,7 +387,7 @@ export default function PlayerBike({
 
         if (phys.pos.y <= latestGround.groundY + 0.15) {
           const dropHeight = phys.fallStartY - latestGround.groundY;
-          if (phys.airTime > 0.45 && dropHeight > 4.5 && phys.vel.y < -18.0) {
+          if (phys.airTime > 0.65 && dropHeight > 7.5 && phys.vel.y < -20.0) {
             // Genuine major cliff impact crash
             phys.crashed = true;
             phys.crashTimer = 1.8;
@@ -395,7 +397,7 @@ export default function PlayerBike({
             phys.speed = 0;
             break;
           }
-          // Soft landing (small hop or mild slope)
+          // Soft landing
           phys.pos.y = latestGround.groundY;
           phys.vel.y = 0;
           phys.grounded = true;

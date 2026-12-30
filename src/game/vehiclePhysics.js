@@ -13,8 +13,8 @@ const _up = new THREE.Vector3(0, 1, 0);
  * Samples the true 3D ground height, surface normal, slope steepness, and surface type
  * at any world (x, z) coordinate with smooth road-to-terrain blending.
  */
-export function sampleWorldGround(x, z, hintT = null) {
-  const trackInfo = getNearestTrackInfo(x, z, hintT);
+export function sampleWorldGround(x, z, hintT = null, hintY = null) {
+  const trackInfo = getNearestTrackInfo(x, z, hintT, hintY);
   const terrainY = getTerrainHeight(x, z);
 
   const onAsphalt = trackInfo.distFromCenter <= TRACK_HALF_WIDTH + 0.45;

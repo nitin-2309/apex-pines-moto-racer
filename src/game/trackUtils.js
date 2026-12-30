@@ -35,16 +35,17 @@ for (let i = 0; i < SAMPLE_COUNT; i++) {
 /**
  * Fast nearest track sample lookup.
  */
-export function getNearestTrackInfo(x, z, hintT = null) {
+export function getNearestTrackInfo(x, z, hintT = null, hintY = null) {
   let bestIdx = 0;
   let bestDistSq = Infinity;
 
   if (hintT !== null && hintT >= 0 && hintT <= 1) {
     const centerIdx = Math.floor(hintT * SAMPLE_COUNT) % SAMPLE_COUNT;
-    const windowSize = 95;
+    const windowSize = 85;
     for (let offset = -windowSize; offset <= windowSize; offset++) {
       const idx = (centerIdx + offset + SAMPLE_COUNT) % SAMPLE_COUNT;
       const p = TRACK_SAMPLES[idx].point;
+      if (hintY !== null && Math.abs(p.y - hintY) > 16) continue;
       const dx = x - p.x;
       const dz = z - p.z;
       const dSq = dx * dx + dz * dz;
@@ -55,13 +56,14 @@ export function getNearestTrackInfo(x, z, hintT = null) {
     }
   }
 
-  if (hintT === null || bestDistSq > 1000) {
+  if (hintT === null || bestDistSq > 1200) {
     bestDistSq = Infinity;
     for (let i = 0; i < SAMPLE_COUNT; i++) {
       const p = TRACK_SAMPLES[i].point;
       const dx = x - p.x;
       const dz = z - p.z;
-      const dSq = dx * dx + dz * dz;
+      const yPenalty = hintY !== null ? Math.pow(Math.max(0, Math.abs(p.y - hintY) - 10), 2) * 4 : 0;
+      const dSq = dx * dx + dz * dz + yPenalty;
       if (dSq < bestDistSq) {
         bestDistSq = dSq;
         bestIdx = i;
@@ -106,7 +108,7 @@ export function getTerrainHeight(x, z) {
   let nearestY = 0;
   let nearestSample = TRACK_SAMPLES[0];
 
-  for (let i = 0; i < SAMPLE_COUNT; i += 8) {
+  for (let i = 0; i < SAMPLE_COUNT; i += 3) {
     const s = TRACK_SAMPLES[i];
     const p = s.point;
     const dx = x - p.x;
@@ -120,7 +122,7 @@ export function getTerrainHeight(x, z) {
   }
 
   const dist = Math.sqrt(minDistSq);
-  const roadEdge = TRACK_HALF_WIDTH + 2.4;
+  const roadEdge = TRACK_HALF_WIDTH + 3.0;
 
   // Deep mountain river gorge on the west side
   const riverDx = x - -145;
