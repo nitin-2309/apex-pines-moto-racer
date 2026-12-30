@@ -78,11 +78,25 @@ export default function MotorcycleModel({
         {/* === REAR WHEEL & SWINGARM === */}
         <group position={[0, 0.35, 0.74]}>
           <group ref={rearWheelRef}>
-            {/* Knobby Rally Tire */}
-            <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+            {/* Knobby Rally Tire (torus in YZ plane, axle along X) */}
+            <mesh rotation={[0, Math.PI / 2, 0]} castShadow>
               <torusGeometry args={[0.29, 0.105, 14, 28]} />
               <meshStandardMaterial color="#181a1d" roughness={0.9} />
             </mesh>
+            {/* Tire Tread Lugs for visible rolling */}
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((lug) => {
+              const a = (lug * Math.PI) / 4;
+              return (
+                <mesh
+                  key={`rlug-${lug}`}
+                  position={[0, Math.cos(a) * 0.39, Math.sin(a) * 0.39]}
+                  rotation={[a, 0, 0]}
+                >
+                  <boxGeometry args={[0.16, 0.03, 0.045]} />
+                  <meshStandardMaterial color="#111316" roughness={0.95} />
+                </mesh>
+              );
+            })}
             {/* Alloy Rim */}
             <mesh rotation={[0, 0, Math.PI / 2]}>
               <cylinderGeometry args={[0.205, 0.205, 0.14, 18]} />
@@ -263,10 +277,23 @@ export default function MotorcycleModel({
           {/* Front Wheel */}
           <group position={[0, -0.45, -0.22]}>
             <group ref={frontWheelRef}>
-              <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+              <mesh rotation={[0, Math.PI / 2, 0]} castShadow>
                 <torusGeometry args={[0.27, 0.088, 14, 28]} />
                 <meshStandardMaterial color="#181a1d" roughness={0.9} />
               </mesh>
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((lug) => {
+                const a = (lug * Math.PI) / 4;
+                return (
+                  <mesh
+                    key={`flug-${lug}`}
+                    position={[0, Math.cos(a) * 0.355, Math.sin(a) * 0.355]}
+                    rotation={[a, 0, 0]}
+                  >
+                    <boxGeometry args={[0.14, 0.028, 0.04]} />
+                    <meshStandardMaterial color="#111316" roughness={0.95} />
+                  </mesh>
+                );
+              })}
               <mesh rotation={[0, 0, Math.PI / 2]}>
                 <cylinderGeometry args={[0.195, 0.195, 0.12, 18]} />
                 <meshStandardMaterial color="#252930" metalness={0.85} roughness={0.22} />
