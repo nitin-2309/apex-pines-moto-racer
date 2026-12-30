@@ -1,6 +1,6 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer } from '@react-three/drei';
+import { Environment, Lightformer, Sky } from '@react-three/drei';
 import * as THREE from 'three';
 
 function RainSystem({ count }) {
@@ -8,7 +8,7 @@ function RainSystem({ count }) {
   const linesRef = useRef();
 
   const { positions, speeds } = useMemo(() => {
-    const pos = new Float32Array(count * 6); // 2 vertices per raindrop streak
+    const pos = new Float32Array(count * 6);
     const spd = new Float32Array(count);
     for (let i = 0; i < count; i++) {
       const x = (Math.random() - 0.5) * 90;
@@ -43,7 +43,6 @@ function RainSystem({ count }) {
       arr[idx + 1] -= dy;
       arr[idx + 4] -= dy;
 
-      // Wrap raindrops around camera volume
       if (arr[idx + 1] < cy - 8) {
         const nx = cx + (Math.random() - 0.5) * 90;
         const ny = cy + 22 + Math.random() * 16;
@@ -112,7 +111,7 @@ function PuddleSplashSystem({ raceStateRef }) {
         arr[i * 3 + 0] += particles.vel[i].x * dt;
         arr[i * 3 + 1] += particles.vel[i].y * dt;
         arr[i * 3 + 2] += particles.vel[i].z * dt;
-      } else if (playerInPuddle && Math.random() < 0.45) {
+      } else if (playerInPuddle && Math.random() < 0.5) {
         particles.life[i] = 0.5 + Math.random() * 0.4;
         arr[i * 3 + 0] = playerPos.x + (Math.random() - 0.5) * 0.5;
         arr[i * 3 + 1] = playerPos.y + 0.15;
@@ -140,10 +139,10 @@ function PuddleSplashSystem({ raceStateRef }) {
         />
       </bufferGeometry>
       <pointsMaterial
-        color="#d4ecff"
-        size={0.18}
+        color="#c4b59d"
+        size={0.22}
         transparent
-        opacity={0.75}
+        opacity={0.8}
         depthWrite={false}
       />
     </points>
@@ -151,54 +150,85 @@ function PuddleSplashSystem({ raceStateRef }) {
 }
 
 export default function WeatherAndLighting({ weather, raceStateRef }) {
+  const sunLightRef = useRef();
+  const sunTargetRef = useRef();
+
+  useEffect(() => {
+    if (sunLightRef.current && sunTargetRef.current) {
+      sunLightRef.current.target = sunTargetRef.current;
+    }
+  }, []);
+
+  // Follow the player with a focused shadow frustum for razor-sharp tree & bike shadows
+  useFrame(() => {
+    if (!sunLightRef.current || !sunTargetRef.current || !raceStateRef.current) return;
+    const p = raceStateRef.current.playerPos;
+    sunTargetRef.current.position.set(p.x, p.y, p.z);
+    sunLightRef.current.position.set(p.x + 55, p.y + 75, p.z + 40);
+  });
+
   return (
     <>
       <color attach="background" args={[weather.skyColor]} />
       <fogExp2 attach="fog" args={[weather.fogColor, weather.fogDensity]} />
 
+      {/* Realistic Daytime Sky */}
+      {weather.isDay && (
+        <Sky
+          distance={4500}
+          sunPosition={[110, 75, 80]}
+          inclination={0.49}
+          azimuth={0.25}
+          turbidity={4.5}
+          rayleigh={1.2}
+        />
+      )}
+
       {/* Natural Hemisphere Ambient Light */}
       <hemisphereLight
-        args={[weather.sunColor, '#162218', weather.ambientIntensity]}
+        args={[weather.sunColor, '#273a22', weather.ambientIntensity]}
       />
 
-      {/* Main Directional Sun / Moon Light with Shadows */}
+      {/* Focused Directional Sun Light casting crisp tree & rider shadows */}
       <directionalLight
-        position={[110, 140, 80]}
+        ref={sunLightRef}
+        position={[55, 75, 40]}
         intensity={weather.sunIntensity}
         color={weather.sunColor}
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={1536}
+        shadow-mapSize-height={1536}
         shadow-camera-near={10}
-        shadow-camera-far={480}
-        shadow-camera-left={-220}
-        shadow-camera-right={220}
-        shadow-camera-top={220}
-        shadow-camera-bottom={-220}
-        shadow-bias={-0.0005}
+        shadow-camera-far={240}
+        shadow-camera-left={-72}
+        shadow-camera-right={72}
+        shadow-camera-top={72}
+        shadow-camera-bottom={-72}
+        shadow-bias={-0.0004}
       />
+      <object3D ref={sunTargetRef} position={[0, 0, 0]} />
 
-      {/* Lightweight procedural environment map for wet road & puddle reflections */}
+      {/* Lightweight environment map for realistic puddle, visor & metal reflections */}
       <Environment resolution={64} frames={1}>
         <Lightformer
           form="rect"
-          intensity={1.6}
+          intensity={weather.isDay ? 2.4 : 1.5}
           color={weather.sunColor}
-          scale={[40, 15, 1]}
-          position={[0, 20, -25]}
+          scale={[50, 20, 1]}
+          position={[0, 25, -25]}
           rotation={[Math.PI / 3, 0, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={0.9}
-          color="#2c4a34"
-          scale={[60, 20, 1]}
-          position={[0, 6, 30]}
+          intensity={weather.isDay ? 1.4 : 0.8}
+          color={weather.isDay ? '#8fc7f0' : '#2c4a34'}
+          scale={[70, 25, 1]}
+          position={[0, 10, 30]}
           rotation={[0, Math.PI, 0]}
         />
       </Environment>
 
-      {/* Rain & Puddle Splash Particles */}
+      {/* Rain & Muddy Puddle Splash Particles */}
       <RainSystem count={weather.rainCount} />
       <PuddleSplashSystem raceStateRef={raceStateRef} />
     </>

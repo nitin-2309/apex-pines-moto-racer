@@ -172,7 +172,7 @@ export function getPuddleWorldData() {
 export const PUDDLES = getPuddleWorldData();
 
 /**
- * Procedural asphalt texture with subtle grain, wet sheen variation, and lane markings
+ * Procedural muddy forest rally road texture with tire ruts, wet mud sheen, and gravel grain
  */
 export function createRoadTexture(wetness = 1.0) {
   const canvas = document.createElement('canvas');
@@ -180,55 +180,78 @@ export function createRoadTexture(wetness = 1.0) {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  // Dark asphalt base
-  ctx.fillStyle = wetness > 0.5 ? '#1c2026' : '#262930';
+  // Rich earthy mud & packed dirt base
+  ctx.fillStyle = wetness > 0.7 ? '#3b2b1e' : '#4f3a29';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle aggregate noise
-  for (let i = 0; i < 16000; i++) {
+  // Gravel, soil, and pebble grain
+  for (let i = 0; i < 20000; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
-    const v = 22 + Math.floor(Math.random() * 34);
-    ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
-    ctx.fillRect(x, y, 2, 2);
+    const tone = Math.random();
+    if (tone < 0.45) {
+      const r = 42 + Math.floor(Math.random() * 28);
+      const g = 30 + Math.floor(Math.random() * 20);
+      const b = 20 + Math.floor(Math.random() * 14);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+    } else {
+      const r = 74 + Math.floor(Math.random() * 34);
+      const g = 55 + Math.floor(Math.random() * 26);
+      const b = 38 + Math.floor(Math.random() * 20);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+    }
+    ctx.fillRect(x, y, 2 + Math.random() * 2, 2 + Math.random() * 2);
   }
 
-  // Wet darker tire tracks
-  const gradLeft = ctx.createLinearGradient(110, 0, 210, 0);
-  gradLeft.addColorStop(0, 'rgba(10,12,16,0)');
-  gradLeft.addColorStop(0.5, `rgba(8,10,14,${0.32 * wetness})`);
-  gradLeft.addColorStop(1, 'rgba(10,12,16,0)');
-  ctx.fillStyle = gradLeft;
-  ctx.fillRect(110, 0, 100, 512);
-
-  const gradRight = ctx.createLinearGradient(302, 0, 402, 0);
-  gradRight.addColorStop(0, 'rgba(10,12,16,0)');
-  gradRight.addColorStop(0.5, `rgba(8,10,14,${0.32 * wetness})`);
-  gradRight.addColorStop(1, 'rgba(10,12,16,0)');
-  ctx.fillStyle = gradRight;
-  ctx.fillRect(302, 0, 100, 512);
-
-  // Edge shoulder lines (white)
-  ctx.fillStyle = 'rgba(235, 240, 245, 0.88)';
-  ctx.fillRect(22, 0, 10, 512);
-  ctx.fillRect(480, 0, 10, 512);
-
-  // Dashed center line (amber/white)
-  ctx.fillStyle = 'rgba(245, 195, 66, 0.9)';
-  for (let y = 16; y < 512; y += 96) {
-    ctx.fillRect(251, y, 10, 52);
+  // Organic mud patches along the trail
+  for (let i = 0; i < 36; i++) {
+    const x = 40 + Math.random() * 432;
+    const y = Math.random() * 512;
+    const rx = 18 + Math.random() * 45;
+    const ry = 28 + Math.random() * 65;
+    const grad = ctx.createRadialGradient(x, y, 2, x, y, Math.max(rx, ry));
+    grad.addColorStop(0, `rgba(28, 19, 12, ${0.55 + wetness * 0.25})`);
+    grad.addColorStop(1, 'rgba(28, 19, 12, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
+
+  // Deep muddy tire ruts (left & right tracks)
+  const rutPositions = [135, 185, 325, 375];
+  rutPositions.forEach((cx) => {
+    const grad = ctx.createLinearGradient(cx - 26, 0, cx + 26, 0);
+    grad.addColorStop(0, 'rgba(22,15,9,0)');
+    grad.addColorStop(0.5, `rgba(20,13,8,${0.48 + wetness * 0.22})`);
+    grad.addColorStop(1, 'rgba(22,15,9,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(cx - 26, 0, 52, 512);
+  });
+
+  // Soft grassy/muddy road shoulders
+  const leftShoulder = ctx.createLinearGradient(0, 0, 38, 0);
+  leftShoulder.addColorStop(0, 'rgba(34, 48, 24, 0.88)');
+  leftShoulder.addColorStop(1, 'rgba(34, 48, 24, 0)');
+  ctx.fillStyle = leftShoulder;
+  ctx.fillRect(0, 0, 38, 512);
+
+  const rightShoulder = ctx.createLinearGradient(474, 0, 512, 0);
+  rightShoulder.addColorStop(0, 'rgba(34, 48, 24, 0)');
+  rightShoulder.addColorStop(1, 'rgba(34, 48, 24, 0.88)');
+  ctx.fillStyle = rightShoulder;
+  ctx.fillRect(474, 0, 38, 512);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 75);
+  tex.repeat.set(1, 80);
   tex.anisotropy = 8;
   return tex;
 }
 
 /**
- * Procedural forest floor / grass texture
+ * Procedural lush forest floor / moss & grass texture
  */
 export function createGroundTexture() {
   const canvas = document.createElement('canvas');
@@ -236,15 +259,15 @@ export function createGroundTexture() {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#1b2b18';
+  ctx.fillStyle = '#253d1e';
   ctx.fillRect(0, 0, 512, 512);
 
-  for (let i = 0; i < 18000; i++) {
+  for (let i = 0; i < 20000; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
-    const r = 18 + Math.floor(Math.random() * 24);
-    const g = 34 + Math.floor(Math.random() * 36);
-    const b = 14 + Math.floor(Math.random() * 18);
+    const r = 24 + Math.floor(Math.random() * 32);
+    const g = 48 + Math.floor(Math.random() * 44);
+    const b = 18 + Math.floor(Math.random() * 22);
     ctx.fillStyle = `rgb(${r},${g},${b})`;
     ctx.fillRect(x, y, 3, 3);
   }

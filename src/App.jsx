@@ -8,7 +8,7 @@ import { WEATHER_PRESETS } from './game/constants';
 
 export default function App() {
   const [gamePhase, setGamePhase] = useState('menu'); // 'menu' | 'countdown' | 'racing' | 'paused' | 'finished'
-  const [weatherId, setWeatherId] = useState('rain');
+  const [weatherId, setWeatherId] = useState('day');
   const [countdownValue, setCountdownValue] = useState(null);
   const [resetSignal, setResetSignal] = useState(0);
   const [standings, setStandings] = useState([]);

@@ -88,19 +88,31 @@ export default function Track({ wetness = 1.0 }) {
     return { roadGeometry: rGeo, leftCurbGeometry: lCurb, rightCurbGeometry: rCurb };
   }, []);
 
-  // Guardrail posts along curves & edges (instanced for performance)
-  const postData = useMemo(() => {
-    const items = [];
+  // Guardrail posts & sharp-turn rally chevron markers
+  const { postData, chevronData } = useMemo(() => {
+    const posts = [];
+    const chevrons = [];
     for (let i = 0; i < TRACK_SAMPLES.length; i += 6) {
       const s = TRACK_SAMPLES[i];
       if (s.curvature > 0.075 || i % 18 === 0) {
         const leftPos = s.point.clone().addScaledVector(s.right, -(WALL_OFFSET + 0.15));
         const rightPos = s.point.clone().addScaledVector(s.right, WALL_OFFSET + 0.15);
-        items.push({ pos: leftPos, rotY: Math.atan2(s.tangent.x, s.tangent.z) });
-        items.push({ pos: rightPos, rotY: Math.atan2(s.tangent.x, s.tangent.z) });
+        posts.push({ pos: leftPos, rotY: Math.atan2(s.tangent.x, s.tangent.z) });
+        posts.push({ pos: rightPos, rotY: Math.atan2(s.tangent.x, s.tangent.z) });
+      }
+      // Sharp U-turn / hairpin chevron boards
+      if (s.curvature > 0.135 && i % 12 === 0) {
+        const nextSample = TRACK_SAMPLES[(i + 8) % TRACK_SAMPLES.length];
+        const turnCross = s.tangent.x * nextSample.tangent.z - s.tangent.z * nextSample.tangent.x;
+        const outsideSide = turnCross > 0 ? -1 : 1;
+        const signPos = s.point.clone().addScaledVector(s.right, outsideSide * (WALL_OFFSET + 0.8));
+        chevrons.push({
+          pos: signPos,
+          rotY: Math.atan2(s.tangent.x, s.tangent.z),
+        });
       }
     }
-    return items;
+    return { postData: posts, chevronData: chevrons };
   }, []);
 
   // Start / Finish Gantry transform at t = 0
@@ -113,25 +125,25 @@ export default function Track({ wetness = 1.0 }) {
 
   return (
     <group>
-      {/* Asphalt Road Surface */}
+      {/* Muddy Forest Trail Surface */}
       <mesh geometry={roadGeometry} receiveShadow>
         <meshStandardMaterial
           map={roadTexture}
-          roughness={wetness > 0.5 ? 0.22 : 0.65}
-          metalness={wetness > 0.5 ? 0.35 : 0.08}
-          envMapIntensity={wetness > 0.5 ? 1.4 : 0.6}
+          roughness={wetness > 0.7 ? 0.32 : 0.58}
+          metalness={wetness > 0.7 ? 0.22 : 0.1}
+          envMapIntensity={wetness > 0.7 ? 1.5 : 0.9}
         />
       </mesh>
 
-      {/* Road Shoulder / Dirt Verges */}
+      {/* Muddy Gravel Shoulders */}
       <mesh geometry={leftCurbGeometry} receiveShadow>
-        <meshStandardMaterial color="#2c2924" roughness={0.95} />
+        <meshStandardMaterial color="#382c21" roughness={0.95} />
       </mesh>
       <mesh geometry={rightCurbGeometry} receiveShadow>
-        <meshStandardMaterial color="#2c2924" roughness={0.95} />
+        <meshStandardMaterial color="#382c21" roughness={0.95} />
       </mesh>
 
-      {/* Trackside Reflective Marker Posts */}
+      {/* Trackside Wooden/Reflective Marker Posts */}
       {postData.map((post, idx) => (
         <group
           key={idx}
@@ -140,15 +152,37 @@ export default function Track({ wetness = 1.0 }) {
         >
           <mesh castShadow receiveShadow>
             <boxGeometry args={[0.16, 0.95, 0.16]} />
-            <meshStandardMaterial color="#383c42" roughness={0.7} />
+            <meshStandardMaterial color="#4a3828" roughness={0.85} />
           </mesh>
           <mesh position={[0, 0.28, 0]}>
             <boxGeometry args={[0.18, 0.14, 0.18]} />
             <meshStandardMaterial
-              color="#ff7a18"
+              color="#ff8800"
               emissive="#ff5500"
-              emissiveIntensity={0.8}
+              emissiveIntensity={0.6}
             />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Sharp U-Turn Rally Chevron Signs */}
+      {chevronData.map((c, idx) => (
+        <group
+          key={`chev-${idx}`}
+          position={[c.pos.x, c.pos.y + 1.25, c.pos.z]}
+          rotation={[0, c.rotY, 0]}
+        >
+          <mesh position={[0, -0.55, 0]} castShadow>
+            <cylinderGeometry args={[0.06, 0.06, 1.3, 6]} />
+            <meshStandardMaterial color="#333840" metalness={0.6} />
+          </mesh>
+          <mesh castShadow>
+            <boxGeometry args={[1.15, 0.72, 0.08]} />
+            <meshStandardMaterial color="#f5b800" roughness={0.4} />
+          </mesh>
+          <mesh position={[0, 0, 0.045]}>
+            <boxGeometry args={[0.75, 0.18, 0.02]} />
+            <meshStandardMaterial color="#141416" />
           </mesh>
         </group>
       ))}
@@ -203,7 +237,7 @@ export default function Track({ wetness = 1.0 }) {
         </mesh>
       </group>
 
-      {/* Reflective Road Puddles (uses Environment map for zero-overhead reflections) */}
+      {/* Reflective Muddy Water Puddles */}
       {PUDDLES.map((puddle) => (
         <mesh
           key={puddle.id}
@@ -211,12 +245,12 @@ export default function Track({ wetness = 1.0 }) {
           rotation={[-Math.PI / 2, 0, puddle.rotationY]}
           receiveShadow
         >
-          <circleGeometry args={[puddle.radius, 20]} />
+          <circleGeometry args={[puddle.radius, 22]} />
           <meshStandardMaterial
-            color="#1b2c38"
-            roughness={0.04}
-            metalness={0.92}
-            envMapIntensity={2.2}
+            color="#2b383d"
+            roughness={0.03}
+            metalness={0.94}
+            envMapIntensity={2.6}
           />
         </mesh>
       ))}
@@ -225,13 +259,13 @@ export default function Track({ wetness = 1.0 }) {
       <mesh position={[-115, -0.35, -30]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[46, 36]} />
         <MeshReflectorMaterial
-          resolution={128}
-          mixBlur={0.3}
-          mixStrength={1.5}
-          roughness={0.08}
-          color="#162834"
+          resolution={192}
+          mixBlur={0.25}
+          mixStrength={1.6}
+          roughness={0.06}
+          color="#1e3846"
           metalness={0.88}
-          mirror={0.75}
+          mirror={0.82}
         />
       </mesh>
     </group>
