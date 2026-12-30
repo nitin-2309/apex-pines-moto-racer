@@ -75,6 +75,7 @@ export function getNearestTrackInfo(x, z, hintT = null) {
   const lateralOffset = dx * sample.right.x + dz * sample.right.z;
   const forwardOffset = dx * sample.tangent.x + dz * sample.tangent.z;
   const exactT = (sample.t + forwardOffset / TRACK_LENGTH + 1) % 1;
+  const exactPoint = TRACK_CURVE.getPointAt(exactT);
 
   return {
     index: bestIdx,
@@ -82,7 +83,7 @@ export function getNearestTrackInfo(x, z, hintT = null) {
     sample,
     lateralOffset,
     distFromCenter: Math.abs(lateralOffset),
-    roadHeight: sample.point.y + forwardOffset * sample.tangent.y,
+    roadHeight: exactPoint.y,
     slope: sample.tangent.y,
   };
 }

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import {
   TRACK_CURVE,
-  TRACK_SAMPLES,
   getNearestTrackInfo,
   getTerrainHeight,
   PUDDLES,
@@ -12,20 +11,18 @@ const _up = new THREE.Vector3(0, 1, 0);
 
 /**
  * Samples the true 3D ground height, surface normal, slope steepness, and surface type
- * at any world (x, z) coordinate — supporting seamless transition between the mountain road
- * and the surrounding open-world terrain (grass, gravel, steep slopes, and cliffs).
+ * at any world (x, z) coordinate with smooth road-to-terrain blending.
  */
 export function sampleWorldGround(x, z, hintT = null) {
   const trackInfo = getNearestTrackInfo(x, z, hintT);
   const terrainY = getTerrainHeight(x, z);
 
-  // Check if within the road or gravel shoulder corridor
-  const onAsphalt = trackInfo.distFromCenter <= TRACK_HALF_WIDTH + 0.35;
+  const onAsphalt = trackInfo.distFromCenter <= TRACK_HALF_WIDTH + 0.45;
   const onGravelShoulder =
-    !onAsphalt && trackInfo.distFromCenter <= TRACK_HALF_WIDTH + 2.4;
+    !onAsphalt && trackInfo.distFromCenter <= TRACK_HALF_WIDTH + 2.8;
 
   // Compute terrain normal via central finite differences
-  const eps = 1.2;
+  const eps = 1.4;
   const hL = getTerrainHeight(x - eps, z);
   const hR = getTerrainHeight(x + eps, z);
   const hD = getTerrainHeight(x, z - eps);
@@ -34,7 +31,6 @@ export function sampleWorldGround(x, z, hintT = null) {
   const terrainNormal = new THREE.Vector3(hL - hR, 2 * eps, hD - hU).normalize();
 
   if (onAsphalt) {
-    // Check if inside a road puddle
     let inPuddle = false;
     for (let i = 0; i < PUDDLES.length; i++) {
       const pud = PUDDLES[i];
@@ -57,22 +53,22 @@ export function sampleWorldGround(x, z, hintT = null) {
   }
 
   if (onGravelShoulder) {
-    // Blend road height smoothly into terrain height across the gravel shoulder
-    const blend = (trackInfo.distFromCenter - (TRACK_HALF_WIDTH + 0.35)) / 2.05;
-    const groundY = THREE.MathUtils.lerp(trackInfo.roadHeight, terrainY, blend * 0.65);
+    // Smoothly blend road height into terrain height across the 2.35m shoulder (no sudden step!)
+    const blend = (trackInfo.distFromCenter - (TRACK_HALF_WIDTH + 0.45)) / 2.35;
+    const smoothBlend = blend * blend * (3 - 2 * blend);
+    const groundY = THREE.MathUtils.lerp(trackInfo.roadHeight, terrainY, smoothBlend);
     return {
       groundY,
       normal: terrainNormal,
-      slope: trackInfo.slope,
+      slope: trackInfo.slope * (1 - smoothBlend),
       steepness: Math.acos(THREE.MathUtils.clamp(terrainNormal.y, -1, 1)),
       surfaceType: 'gravel',
       trackInfo,
     };
   }
 
-  // Open-world mountain terrain (grass, forest floor, accessible slopes, or steep cliffs)
   const steepness = Math.acos(THREE.MathUtils.clamp(terrainNormal.y, -1, 1));
-  const surfaceType = steepness > 0.68 ? 'cliff' : 'grass'; // > ~39 deg is steep cliff
+  const surfaceType = steepness > 0.72 ? 'cliff' : 'grass'; // > ~41 deg is steep cliff
 
   return {
     groundY: terrainY,
@@ -84,15 +80,12 @@ export function sampleWorldGround(x, z, hintT = null) {
   };
 }
 
-/**
- * Returns a valid checkpoint transform on the road at parameter t.
- */
 export function getCheckpointTransform(t) {
   const safeT = ((t % 1) + 1) % 1;
   const p = TRACK_CURVE.getPointAt(safeT);
   const tan = TRACK_CURVE.getTangentAt(safeT).normalize();
   const right = new THREE.Vector3().crossVectors(tan, _up).normalize();
-  const pos = p.clone().addScaledVector(right, 1.0);
+  const pos = p.clone().addScaledVector(right, 0.8);
   const yaw = Math.atan2(-tan.x, -tan.z);
   return { pos, yaw, t: safeT };
 }

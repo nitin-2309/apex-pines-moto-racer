@@ -85,7 +85,7 @@ export default function PlayerBike({
     const tan = TRACK_CURVE.getTangentAt(startT).normalize();
     const right = new THREE.Vector3().crossVectors(tan, _up).normalize();
 
-    const startPos = p.clone().addScaledVector(right, 1.1);
+    const startPos = p.clone().addScaledVector(right, 0.9);
     const startYaw = Math.atan2(-tan.x, -tan.z);
 
     physRef.current = {
@@ -100,6 +100,8 @@ export default function PlayerBike({
       finished: false,
       finishTime: null,
       grounded: true,
+      airTime: 0,
+      fallStartY: startPos.y,
       roadPitch: 0,
       suspBob: 0,
       airPitch: 0,
@@ -336,11 +338,14 @@ export default function PlayerBike({
       if (phys.grounded) {
         phys.vel.x = forwardX * phys.speed;
         phys.vel.z = forwardZ * phys.speed;
-        // Steep cliff wall pushback (excessively steep surfaces are not climbable)
+        // Steep cliff wall pushback only when riding directly into an unclimbable cliff face
         if (latestGround.surfaceType === 'cliff') {
-          phys.vel.x += latestGround.normal.x * 11.0;
-          phys.vel.z += latestGround.normal.z * 11.0;
-          phys.speed *= 0.94;
+          const intoCliff = forwardX * latestGround.normal.x + forwardZ * latestGround.normal.z;
+          if (intoCliff < -0.2) {
+            phys.vel.x += latestGround.normal.x * 5.0;
+            phys.vel.z += latestGround.normal.z * 5.0;
+            phys.speed *= 0.92;
+          }
         }
       } else {
         // Free-fall gravity!
@@ -354,38 +359,54 @@ export default function PlayerBike({
       latestGround = sampleWorldGround(phys.pos.x, phys.pos.z, phys.t);
       phys.t = latestGround.trackInfo.t;
 
-      // Ground contact vs Free Fall detection
-      if (phys.pos.y <= latestGround.groundY + 0.14) {
-        if (!phys.grounded && phys.vel.y < -13.5) {
-          // Hard cliff crash on impact!
-          phys.crashed = true;
-          phys.crashTimer = 2.0;
-          phys.crashReason = 'Crashed after falling off mountain cliff';
+      // Ground contact vs True Cliff Free Fall detection
+      const heightAboveGround = phys.pos.y - latestGround.groundY;
+
+      if (phys.grounded) {
+        if (heightAboveGround <= 1.8) {
+          // Normal road/slope contact (handles steep downhill grades smoothly without false free-fall!)
           phys.pos.y = latestGround.groundY;
-          phys.vel.set(0, 0, 0);
-          phys.speed = 0;
-          break;
-        }
-        phys.pos.y = latestGround.groundY;
-        phys.vel.y = 0;
-        phys.grounded = true;
-        phys.airPitch = THREE.MathUtils.lerp(phys.airPitch, 0, subDt * 10);
-        phys.airRoll = THREE.MathUtils.lerp(phys.airRoll, 0, subDt * 10);
-      } else if (phys.pos.y > latestGround.groundY + 0.55) {
-        // Wheels lost ground contact -> entered free fall!
-        if (phys.grounded) {
+          phys.vel.y = 0;
+          phys.airTime = 0;
+          phys.airPitch = THREE.MathUtils.lerp(phys.airPitch, 0, subDt * 10);
+          phys.airRoll = THREE.MathUtils.lerp(phys.airRoll, 0, subDt * 10);
+        } else {
+          // Crossed a genuine steep cliff drop-off (> 1.8m drop) -> enter free fall!
           phys.grounded = false;
-          // Preserve upward/downward launch momentum from road slope
-          phys.vel.y = Math.sin(phys.roadPitch) * phys.speed * 0.6;
+          phys.airTime = 0;
+          phys.fallStartY = phys.pos.y;
+          phys.vel.y = Math.sin(phys.roadPitch) * phys.speed * 0.4;
         }
+      } else {
+        // Currently airborne in free fall
+        phys.airTime += subDt;
         phys.airPitch = Math.min(0.65, phys.airPitch + 0.75 * subDt);
         phys.airRoll += phys.steerInput * 0.8 * subDt;
+
+        if (phys.pos.y <= latestGround.groundY + 0.15) {
+          const dropHeight = phys.fallStartY - latestGround.groundY;
+          if (phys.airTime > 0.45 && dropHeight > 4.5 && phys.vel.y < -18.0) {
+            // Genuine major cliff impact crash
+            phys.crashed = true;
+            phys.crashTimer = 1.8;
+            phys.crashReason = 'Crashed after falling off mountain cliff';
+            phys.pos.y = latestGround.groundY;
+            phys.vel.set(0, 0, 0);
+            phys.speed = 0;
+            break;
+          }
+          // Soft landing (small hop or mild slope)
+          phys.pos.y = latestGround.groundY;
+          phys.vel.y = 0;
+          phys.grounded = true;
+          phys.airTime = 0;
+        }
       }
 
-      // Check deep valley out-of-bounds fall
-      if (phys.pos.y < -30) {
+      // Deep valley out-of-bounds fall
+      if (phys.pos.y < -35) {
         phys.crashed = true;
-        phys.crashTimer = 2.0;
+        phys.crashTimer = 1.8;
         phys.crashReason = 'Fell into deep mountain valley';
         break;
       }
