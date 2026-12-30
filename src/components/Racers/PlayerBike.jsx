@@ -191,16 +191,16 @@ export default function PlayerBike({
     const effectiveGrip = inPuddle ? grip * 0.78 : grip;
 
     // Acceleration, braking & reverse
-    const maxForwardSpeed = 44.5 * (inPuddle ? 0.91 : 1.0);
-    const maxReverseSpeed = -11.0;
+    const maxForwardSpeed = 52.0 * (inPuddle ? 0.92 : 1.0);
+    const maxReverseSpeed = -12.0;
     let targetPitch = 0;
     let isBraking = false;
 
     if (canControl) {
       if (keys.accel) {
-        const accelForce = (26.0 - Math.max(0, phys.speed) * 0.34) * effectiveGrip;
+        const accelForce = (32.0 - Math.max(0, phys.speed) * 0.36) * effectiveGrip;
         phys.speed = Math.min(maxForwardSpeed, phys.speed + accelForce * dt);
-        targetPitch = 0.045;
+        targetPitch = 0.05;
       } else if (keys.reverse) {
         if (phys.speed > 0.5) {
           // Braking hard
@@ -336,29 +336,29 @@ export default function PlayerBike({
     }
 
     // === THIRD-PERSON CHASE CAMERA ===
-    const speedNorm = Math.min(1, Math.abs(phys.speed) / 44);
-    const camDist = 5.4 + speedNorm * 0.9;
-    const camHeight = 2.45 + speedNorm * 0.2;
+    const speedNorm = Math.min(1, Math.abs(phys.speed) / 52);
+    const camDist = 5.3 + speedNorm * 1.1;
+    const camHeight = 2.4 + speedNorm * 0.22;
 
     // Slight turn-in lag so the player sees the lean angle cinematically
-    const camYaw = phys.yaw - leanRef.current * 0.25;
+    const camYaw = phys.yaw - leanRef.current * 0.28;
     _camTargetPos.set(
       phys.pos.x + Math.sin(camYaw) * camDist,
       phys.pos.y + camHeight,
       phys.pos.z + Math.cos(camYaw) * camDist
     );
 
-    camera.position.lerp(_camTargetPos, 1 - Math.exp(-9.5 * dt));
+    camera.position.lerp(_camTargetPos, 1 - Math.exp(-10.5 * dt));
 
     _camLookAt.set(
-      phys.pos.x - Math.sin(phys.yaw) * 6.5,
+      phys.pos.x - Math.sin(phys.yaw) * 7.2,
       phys.pos.y + 1.15,
-      phys.pos.z - Math.cos(phys.yaw) * 6.5
+      phys.pos.z - Math.cos(phys.yaw) * 7.2
     );
     camera.lookAt(_camLookAt);
 
     // Dynamic FOV for sense of speed
-    const targetFov = 60 + speedNorm * 16;
+    const targetFov = 62 + speedNorm * 18;
     if (Math.abs(camera.fov - targetFov) > 0.05) {
       camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 5);
       camera.updateProjectionMatrix();

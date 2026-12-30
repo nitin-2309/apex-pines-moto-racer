@@ -67,23 +67,24 @@ export default function ForestTerrain({ wetness = 1.0 }) {
       const s = TRACK_SAMPLES[i];
       for (const side of [-1, 1]) {
         // Inner tree row (just outside guardrail)
-        if (rand() < 0.72) {
-          const dist = WALL_OFFSET + 2.8 + rand() * 5.5;
-          const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 2.5;
-          const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 2.5;
-          if (!isNearTrack(x, z, WALL_OFFSET + 2.2) && !isInsideLake(x, z)) {
+        if (rand() < 0.88) {
+          const dist = WALL_OFFSET + 2.4 + rand() * 4.5;
+          const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 2.2;
+          const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 2.2;
+          if (!isNearTrack(x, z, WALL_OFFSET + 2.0) && !isInsideLake(x, z)) {
             treeList.push({
               x,
               y: getTerrainHeight(x, z),
               z,
-              scale: 0.85 + rand() * 0.75,
+              scale: 0.95 + rand() * 0.85,
               rotY: rand() * Math.PI * 2,
+              hueShift: rand(),
             });
           }
         }
         // Second deeper tree row
-        if (rand() < 0.6) {
-          const dist = WALL_OFFSET + 10 + rand() * 18;
+        if (rand() < 0.72) {
+          const dist = WALL_OFFSET + 8.5 + rand() * 18;
           const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 5;
           const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 5;
           if (!isNearTrack(x, z, WALL_OFFSET + 3.0) && !isInsideLake(x, z)) {
@@ -91,34 +92,37 @@ export default function ForestTerrain({ wetness = 1.0 }) {
               x,
               y: getTerrainHeight(x, z),
               z,
-              scale: 1.0 + rand() * 0.9,
+              scale: 1.1 + rand() * 0.95,
               rotY: rand() * Math.PI * 2,
+              hueShift: rand(),
             });
           }
         }
       }
 
       // Roadside bushes & rocks
-      if (i % 3 === 0) {
+      if (i % 2 === 0) {
         const side = rand() > 0.5 ? 1 : -1;
-        const dist = WALL_OFFSET + 1.2 + rand() * 6.5;
+        const dist = WALL_OFFSET + 1.1 + rand() * 6.0;
         const x = s.point.x + s.right.x * side * dist;
         const z = s.point.z + s.right.z * side * dist;
-        if (!isNearTrack(x, z, WALL_OFFSET + 0.9) && !isInsideLake(x, z)) {
-          if (rand() > 0.4) {
+        if (!isNearTrack(x, z, WALL_OFFSET + 0.85) && !isInsideLake(x, z)) {
+          if (rand() > 0.35) {
             bushList.push({
               x,
               y: getTerrainHeight(x, z),
               z,
-              scale: 0.7 + rand() * 0.9,
+              scale: 0.7 + rand() * 0.95,
+              hueShift: rand(),
             });
           } else {
             rockList.push({
               x,
               y: getTerrainHeight(x, z),
               z,
-              scale: 0.5 + rand() * 0.85,
+              scale: 0.55 + rand() * 0.9,
               rotY: rand() * Math.PI * 2,
+              hueShift: rand(),
             });
           }
         }
@@ -127,7 +131,7 @@ export default function ForestTerrain({ wetness = 1.0 }) {
       // Grass tufts along track edges
       for (let g = 0; g < 2; g++) {
         const side = rand() > 0.5 ? 1 : -1;
-        const dist = WALL_OFFSET + 0.7 + rand() * 5.0;
+        const dist = WALL_OFFSET + 0.65 + rand() * 4.5;
         const x = s.point.x + s.right.x * side * dist;
         const z = s.point.z + s.right.z * side * dist;
         if (!isInsideLake(x, z)) {
@@ -135,7 +139,7 @@ export default function ForestTerrain({ wetness = 1.0 }) {
             x,
             y: getTerrainHeight(x, z),
             z,
-            scale: 0.7 + rand() * 0.8,
+            scale: 0.7 + rand() * 0.85,
             rotY: rand() * Math.PI,
           });
         }
@@ -143,7 +147,7 @@ export default function ForestTerrain({ wetness = 1.0 }) {
     }
 
     // 2. Scatter additional background forest trees across the valley
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < 280; i++) {
       const x = -220 + rand() * 600;
       const z = -260 + rand() * 560;
       if (!isNearTrack(x, z, WALL_OFFSET + 6.5) && !isInsideLake(x, z)) {
@@ -151,8 +155,9 @@ export default function ForestTerrain({ wetness = 1.0 }) {
           x,
           y: getTerrainHeight(x, z),
           z,
-          scale: 1.05 + rand() * 1.15,
+          scale: 1.1 + rand() * 1.15,
           rotY: rand() * Math.PI * 2,
+          hueShift: rand(),
         });
       }
     }
@@ -170,6 +175,7 @@ export default function ForestTerrain({ wetness = 1.0 }) {
 
   useLayoutEffect(() => {
     const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
 
     trees.forEach((t, i) => {
       // Trunk
@@ -196,11 +202,22 @@ export default function ForestTerrain({ wetness = 1.0 }) {
       dummy.scale.set(t.scale * 0.6, t.scale * 0.8, t.scale * 0.6);
       dummy.updateMatrix();
       foliageTopRef.current.setMatrixAt(i, dummy.matrix);
+
+      // Natural pine color variation (deep forest green -> sunlit olive pine)
+      color.setHSL(0.28 + t.hueShift * 0.06, 0.36 + t.hueShift * 0.14, 0.16 + t.hueShift * 0.1);
+      foliageLowRef.current.setColorAt(i, color);
+      color.offsetHSL(0, 0.02, 0.03);
+      foliageMidRef.current.setColorAt(i, color);
+      color.offsetHSL(0, 0.02, 0.04);
+      foliageTopRef.current.setColorAt(i, color);
     });
     trunkRef.current.instanceMatrix.needsUpdate = true;
     foliageLowRef.current.instanceMatrix.needsUpdate = true;
     foliageMidRef.current.instanceMatrix.needsUpdate = true;
     foliageTopRef.current.instanceMatrix.needsUpdate = true;
+    if (foliageLowRef.current.instanceColor) foliageLowRef.current.instanceColor.needsUpdate = true;
+    if (foliageMidRef.current.instanceColor) foliageMidRef.current.instanceColor.needsUpdate = true;
+    if (foliageTopRef.current.instanceColor) foliageTopRef.current.instanceColor.needsUpdate = true;
 
     rocks.forEach((r, i) => {
       dummy.position.set(r.x, r.y + 0.3 * r.scale, r.z);
@@ -208,8 +225,11 @@ export default function ForestTerrain({ wetness = 1.0 }) {
       dummy.scale.set(r.scale * 1.2, r.scale * 0.85, r.scale);
       dummy.updateMatrix();
       rockRef.current.setMatrixAt(i, dummy.matrix);
+      color.setHSL(0.08, 0.08, 0.28 + r.hueShift * 0.16);
+      rockRef.current.setColorAt(i, color);
     });
     rockRef.current.instanceMatrix.needsUpdate = true;
+    if (rockRef.current.instanceColor) rockRef.current.instanceColor.needsUpdate = true;
 
     bushes.forEach((b, i) => {
       dummy.position.set(b.x, b.y + 0.45 * b.scale, b.z);
@@ -217,8 +237,11 @@ export default function ForestTerrain({ wetness = 1.0 }) {
       dummy.scale.set(b.scale * 1.2, b.scale * 0.8, b.scale * 1.2);
       dummy.updateMatrix();
       bushRef.current.setMatrixAt(i, dummy.matrix);
+      color.setHSL(0.25 + b.hueShift * 0.08, 0.42, 0.22 + b.hueShift * 0.1);
+      bushRef.current.setColorAt(i, color);
     });
     bushRef.current.instanceMatrix.needsUpdate = true;
+    if (bushRef.current.instanceColor) bushRef.current.instanceColor.needsUpdate = true;
 
     grass.forEach((g, i) => {
       dummy.position.set(g.x, g.y + 0.25 * g.scale, g.z);
@@ -275,7 +298,7 @@ export default function ForestTerrain({ wetness = 1.0 }) {
         receiveShadow
       >
         <coneGeometry args={[2.5, 4.8, 7]} />
-        <meshStandardMaterial color="#18351f" roughness={0.88} />
+        <meshStandardMaterial color="#ffffff" roughness={0.88} />
       </instancedMesh>
 
       <instancedMesh
@@ -285,7 +308,7 @@ export default function ForestTerrain({ wetness = 1.0 }) {
         receiveShadow
       >
         <coneGeometry args={[2.2, 4.4, 7]} />
-        <meshStandardMaterial color="#1d4025" roughness={0.85} />
+        <meshStandardMaterial color="#ffffff" roughness={0.85} />
       </instancedMesh>
 
       <instancedMesh
@@ -295,7 +318,7 @@ export default function ForestTerrain({ wetness = 1.0 }) {
         receiveShadow
       >
         <coneGeometry args={[1.8, 3.8, 7]} />
-        <meshStandardMaterial color="#224c2b" roughness={0.85} />
+        <meshStandardMaterial color="#ffffff" roughness={0.85} />
       </instancedMesh>
 
       {/* Instanced Rocks */}
@@ -306,7 +329,7 @@ export default function ForestTerrain({ wetness = 1.0 }) {
         receiveShadow
       >
         <dodecahedronGeometry args={[0.9, 0]} />
-        <meshStandardMaterial color="#4e5459" roughness={0.85} />
+        <meshStandardMaterial color="#ffffff" roughness={0.85} />
       </instancedMesh>
 
       {/* Instanced Bushes */}
@@ -317,7 +340,7 @@ export default function ForestTerrain({ wetness = 1.0 }) {
         receiveShadow
       >
         <icosahedronGeometry args={[0.85, 1]} />
-        <meshStandardMaterial color="#234521" roughness={0.9} />
+        <meshStandardMaterial color="#ffffff" roughness={0.9} />
       </instancedMesh>
 
       {/* Instanced Grass Tufts */}

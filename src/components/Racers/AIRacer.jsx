@@ -99,16 +99,23 @@ export default function AIRacer({
       lookAheadT
     );
 
-    // Dynamic target speed based on upcoming curve, weather grip & subtle pace oscillation
-    const curveSlowdown = Math.min(0.45, lookAheadInfo.sample.curvature * 1.9);
-    const paceWave = Math.sin(time * 0.7 + config.startOrder * 2.1) * 2.0;
+    // Dynamic target speed based on upcoming curve, weather grip & competitive rubber-banding
+    const curveSlowdown = Math.min(0.28, lookAheadInfo.sample.curvature * 1.15);
+    const paceWave = Math.sin(time * 0.8 + config.startOrder * 2.1) * 1.5;
+
+    // Competitive rubber-banding so AI stays in a tight battle with the player
+    const playerProgress = raceStateRef.current?.racers?.player?.totalProgress ?? 0;
+    const aiProgress = ai.lap - 1 + ai.t;
+    const gap = playerProgress - aiProgress;
+    const rubberBand = THREE.MathUtils.clamp(gap * 14.0, -3.5, 4.5);
+
     let targetSpeed =
-      (config.baseSpeed + paceWave) *
-      (1 - curveSlowdown * (1.25 - config.cornerSkill * 0.4)) *
+      (config.baseSpeed + paceWave + rubberBand) *
+      (1 - curveSlowdown * (1.05 - config.cornerSkill * 0.35)) *
       weather.gripMultiplier;
 
     if (ai.finished) {
-      targetSpeed = 12; // Cool-down lap cruise
+      targetSpeed = 14; // Cool-down lap cruise
     }
 
     // Avoidance / overtaking logic against all other racers

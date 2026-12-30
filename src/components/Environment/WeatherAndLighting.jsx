@@ -149,6 +149,75 @@ function PuddleSplashSystem({ raceStateRef }) {
   );
 }
 
+function DirtKickupSystem({ raceStateRef }) {
+  const count = 80;
+  const pointsRef = useRef();
+
+  const particles = useMemo(() => {
+    const pos = new Float32Array(count * 3);
+    const vel = [];
+    const life = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3 + 1] = -100;
+      vel.push(new THREE.Vector3());
+      life[i] = 0;
+    }
+    return { pos, vel, life };
+  }, []);
+
+  useFrame((_, rawDelta) => {
+    if (!pointsRef.current || !raceStateRef.current) return;
+    const dt = Math.min(rawDelta, 0.05);
+    const attr = pointsRef.current.geometry.attributes.position;
+    const arr = attr.array;
+    const { playerPos, playerSpeed } = raceStateRef.current;
+    const isMovingFast = playerSpeed > 10;
+
+    for (let i = 0; i < count; i++) {
+      if (particles.life[i] > 0) {
+        particles.life[i] -= dt * 2.8;
+        particles.vel[i].y -= 9.5 * dt;
+        arr[i * 3 + 0] += particles.vel[i].x * dt;
+        arr[i * 3 + 1] += particles.vel[i].y * dt;
+        arr[i * 3 + 2] += particles.vel[i].z * dt;
+      } else if (isMovingFast && Math.random() < 0.35) {
+        particles.life[i] = 0.35 + Math.random() * 0.3;
+        arr[i * 3 + 0] = playerPos.x + (Math.random() - 0.5) * 0.35;
+        arr[i * 3 + 1] = playerPos.y + 0.18;
+        arr[i * 3 + 2] = playerPos.z + (Math.random() - 0.5) * 0.35;
+        particles.vel[i].set(
+          (Math.random() - 0.5) * 2.4,
+          1.4 + Math.random() * 2.2,
+          (Math.random() - 0.5) * 2.4
+        );
+      } else {
+        arr[i * 3 + 1] = -100;
+      }
+    }
+    attr.needsUpdate = true;
+  });
+
+  return (
+    <points ref={pointsRef} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          count={count}
+          array={particles.pos}
+          itemSize={3}
+        />
+      </bufferGeometry>
+      <pointsMaterial
+        color="#6b4f35"
+        size={0.2}
+        transparent
+        opacity={0.78}
+        depthWrite={false}
+      />
+    </points>
+  );
+}
+
 export default function WeatherAndLighting({ weather, raceStateRef }) {
   const sunLightRef = useRef();
   const sunTargetRef = useRef();
@@ -228,9 +297,10 @@ export default function WeatherAndLighting({ weather, raceStateRef }) {
         />
       </Environment>
 
-      {/* Rain & Muddy Puddle Splash Particles */}
+      {/* Rain, Muddy Puddle Splash & Rear-Tire Dirt Kick-up Particles */}
       <RainSystem count={weather.rainCount} />
       <PuddleSplashSystem raceStateRef={raceStateRef} />
+      <DirtKickupSystem raceStateRef={raceStateRef} />
     </>
   );
 }
