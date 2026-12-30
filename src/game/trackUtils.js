@@ -218,29 +218,28 @@ export function createRoadTexture(wetness = 1.0) {
     ctx.fill();
   }
 
-  // Deep muddy tire ruts (left & right tracks)
-  const rutPositions = [135, 185, 325, 375];
-  rutPositions.forEach((cx) => {
-    const grad = ctx.createLinearGradient(cx - 26, 0, cx + 26, 0);
-    grad.addColorStop(0, 'rgba(22,15,9,0)');
-    grad.addColorStop(0.5, `rgba(20,13,8,${0.48 + wetness * 0.22})`);
-    grad.addColorStop(1, 'rgba(22,15,9,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(cx - 26, 0, 52, 512);
-  });
+  // Single central worn dirt-bike rut
+  const centerRut = ctx.createLinearGradient(170, 0, 342, 0);
+  centerRut.addColorStop(0, 'rgba(22,15,9,0)');
+  centerRut.addColorStop(0.5, `rgba(18,12,7,${0.58 + wetness * 0.24})`);
+  centerRut.addColorStop(1, 'rgba(22,15,9,0)');
+  ctx.fillStyle = centerRut;
+  ctx.fillRect(170, 0, 172, 512);
 
-  // Soft grassy/muddy road shoulders
-  const leftShoulder = ctx.createLinearGradient(0, 0, 38, 0);
-  leftShoulder.addColorStop(0, 'rgba(34, 48, 24, 0.88)');
-  leftShoulder.addColorStop(1, 'rgba(34, 48, 24, 0)');
+  // Soft mossy/grassy forest edges blending into terrain
+  const leftShoulder = ctx.createLinearGradient(0, 0, 95, 0);
+  leftShoulder.addColorStop(0, 'rgba(37, 61, 30, 0.98)');
+  leftShoulder.addColorStop(0.6, 'rgba(37, 61, 30, 0.55)');
+  leftShoulder.addColorStop(1, 'rgba(37, 61, 30, 0)');
   ctx.fillStyle = leftShoulder;
-  ctx.fillRect(0, 0, 38, 512);
+  ctx.fillRect(0, 0, 95, 512);
 
-  const rightShoulder = ctx.createLinearGradient(474, 0, 512, 0);
-  rightShoulder.addColorStop(0, 'rgba(34, 48, 24, 0)');
-  rightShoulder.addColorStop(1, 'rgba(34, 48, 24, 0.88)');
+  const rightShoulder = ctx.createLinearGradient(417, 0, 512, 0);
+  rightShoulder.addColorStop(0, 'rgba(37, 61, 30, 0)');
+  rightShoulder.addColorStop(0.4, 'rgba(37, 61, 30, 0.55)');
+  rightShoulder.addColorStop(1, 'rgba(37, 61, 30, 0.98)');
   ctx.fillStyle = rightShoulder;
-  ctx.fillRect(474, 0, 38, 512);
+  ctx.fillRect(417, 0, 95, 512);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;

@@ -66,12 +66,12 @@ export default function ForestTerrain({ wetness = 1.0 }) {
     for (let i = 0; i < TRACK_SAMPLES.length; i += 2) {
       const s = TRACK_SAMPLES[i];
       for (const side of [-1, 1]) {
-        // Inner tree row (just outside guardrail)
+        // Inner tree row (tight along single-track dirt trail)
         if (rand() < 0.88) {
-          const dist = WALL_OFFSET + 2.4 + rand() * 4.5;
-          const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 2.2;
-          const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 2.2;
-          if (!isNearTrack(x, z, WALL_OFFSET + 2.0) && !isInsideLake(x, z)) {
+          const dist = WALL_OFFSET + 1.5 + rand() * 3.8;
+          const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 1.8;
+          const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 1.8;
+          if (!isNearTrack(x, z, WALL_OFFSET + 1.3) && !isInsideLake(x, z)) {
             treeList.push({
               x,
               y: getTerrainHeight(x, z),

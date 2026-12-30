@@ -136,9 +136,9 @@ export default function AIRacer({
           const forwardDiff = toOther.dot(tan);
 
           if (forwardDiff > -1.0 && forwardDiff < 5.5) {
-            avoidShift += lateralDiff > 0 ? -2.4 : 2.4;
-            if (Math.abs(lateralDiff) < 1.3 && forwardDiff > 0) {
-              targetSpeed *= 0.86;
+            avoidShift += lateralDiff > 0 ? -1.1 : 1.1;
+            if (Math.abs(lateralDiff) < 0.9 && forwardDiff > 0) {
+              targetSpeed *= 0.9;
             }
           }
         }
@@ -147,8 +147,8 @@ export default function AIRacer({
 
     const desiredLane = THREE.MathUtils.clamp(
       config.laneOffset + avoidShift,
-      -(TRACK_HALF_WIDTH - 1.4),
-      TRACK_HALF_WIDTH - 1.4
+      -(TRACK_HALF_WIDTH - 0.55),
+      TRACK_HALF_WIDTH - 0.55
     );
     ai.laneOffset = THREE.MathUtils.lerp(ai.laneOffset, desiredLane, dt * 2.4);
 

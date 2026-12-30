@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 export const TOTAL_LAPS = 2;
-export const ROAD_WIDTH = 12.5;
+export const ROAD_WIDTH = 4.6;
 export const TRACK_HALF_WIDTH = ROAD_WIDTH / 2;
-export const WALL_OFFSET = TRACK_HALF_WIDTH + 1.8; // Guardrail / tree boundary
+export const WALL_OFFSET = TRACK_HALF_WIDTH + 1.1; // Tight forest tree boundary
 
 // Closed-loop forest rally circuit with sharp cuts, S-bends, elevation climbs, and hairpin U-turns
 export const TRACK_CONTROL_POINTS = [
@@ -35,16 +35,16 @@ export const TRACK_CONTROL_POINTS = [
   new THREE.Vector3(-22, 0.0, 50),
 ];
 
-// Muddy water puddle positions along the track
+// Muddy water puddle positions along the narrow single-track trail
 export const PUDDLE_CONFIGS = [
-  { t: 0.06, offset: -1.6, radius: 3.5 },
-  { t: 0.16, offset: 2.0, radius: 3.8 },
-  { t: 0.27, offset: -1.2, radius: 3.2 },
-  { t: 0.41, offset: 1.5, radius: 4.1 },
-  { t: 0.55, offset: -2.2, radius: 3.6 },
-  { t: 0.69, offset: 1.8, radius: 3.7 },
-  { t: 0.82, offset: -1.4, radius: 3.4 },
-  { t: 0.93, offset: 1.0, radius: 3.1 },
+  { t: 0.06, offset: -0.4, radius: 1.7 },
+  { t: 0.16, offset: 0.5, radius: 1.9 },
+  { t: 0.27, offset: -0.3, radius: 1.6 },
+  { t: 0.41, offset: 0.4, radius: 2.0 },
+  { t: 0.55, offset: -0.5, radius: 1.8 },
+  { t: 0.69, offset: 0.4, radius: 1.8 },
+  { t: 0.82, offset: -0.3, radius: 1.7 },
+  { t: 0.93, offset: 0.2, radius: 1.6 },
 ];
 
 export const WEATHER_PRESETS = {
@@ -108,7 +108,7 @@ export const AI_RACERS = [
     baseSpeed: 49.5,
     cornerSkill: 0.94,
     aggression: 0.95,
-    laneOffset: -2.4,
+    laneOffset: -0.9,
     startOrder: 1,
   },
   {
@@ -120,7 +120,7 @@ export const AI_RACERS = [
     baseSpeed: 48.6,
     cornerSkill: 0.92,
     aggression: 0.9,
-    laneOffset: 2.4,
+    laneOffset: 0.9,
     startOrder: 2,
   },
   {
@@ -132,7 +132,7 @@ export const AI_RACERS = [
     baseSpeed: 47.8,
     cornerSkill: 0.95,
     aggression: 0.85,
-    laneOffset: -0.8,
+    laneOffset: 0.0,
     startOrder: 3,
   },
 ];

@@ -58,7 +58,7 @@ export default function PlayerBike({
     const tan = TRACK_CURVE.getTangentAt(startT).normalize();
     const right = new THREE.Vector3().crossVectors(tan, _up).normalize();
 
-    const startPos = p.clone().addScaledVector(right, 2.2);
+    const startPos = p.clone().addScaledVector(right, 0.85);
     const startYaw = Math.atan2(-tan.x, -tan.z); // Model faces -Z
 
     physRef.current = {
