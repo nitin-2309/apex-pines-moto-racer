@@ -1,23 +1,23 @@
 import React from 'react';
-import { Play, CloudRain } from 'lucide-react';
-import { WEATHER_PRESETS, TOTAL_LAPS } from '../../game/constants';
+import { Compass, Mountain } from 'lucide-react';
+import { WEATHER_PRESETS } from '../../game/constants';
 import '../../styles/Menu.css';
 
-export default function TitleMenu({ weatherId, onSelectWeather, onStartRace }) {
+export default function TitleMenu({ weatherId, onSelectWeather, onStartRide }) {
   return (
     <div className="menu-backdrop">
       <div className="menu-panel">
-        <span className="menu-badge">Forest Superbike Circuit • {TOTAL_LAPS} Laps</span>
-        <h1 className="menu-title">APEX PINES</h1>
+        <span className="menu-badge">
+          <Mountain size={12} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+          Himalayan Mountain Pass
+        </span>
+        <h1 className="menu-title">HIMALAYA</h1>
         <p className="menu-subtitle">
-          Carve through dense pine valleys, wet reflective asphalt, and dynamic
-          forest weather against three rival superbikes.
+          Ride a realistic mountain pass through mist-covered valleys, rocky cliffs,
+          and pine forests alongside fellow motorcyclists.
         </p>
 
-        <div className="section-heading">
-          <CloudRain size={13} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-          Environmental Conditions
-        </div>
+        <div className="section-heading">Mountain Weather</div>
         <div className="weather-grid">
           {Object.values(WEATHER_PRESETS).map((preset) => (
             <button
@@ -32,10 +32,10 @@ export default function TitleMenu({ weatherId, onSelectWeather, onStartRace }) {
           ))}
         </div>
 
-        <div className="section-heading">Controls</div>
+        <div className="section-heading">Riding Controls</div>
         <div className="controls-grid">
           <div className="control-row">
-            <span>Accelerate</span>
+            <span>Throttle</span>
             <span className="key-cap">SPACE</span>
           </div>
           <div className="control-row">
@@ -43,18 +43,18 @@ export default function TitleMenu({ weatherId, onSelectWeather, onStartRace }) {
             <span className="key-cap">SHIFT</span>
           </div>
           <div className="control-row">
-            <span>Steer Left / Right</span>
+            <span>Steer</span>
             <span className="key-cap">← / →</span>
           </div>
           <div className="control-row">
-            <span>Pause / Resume</span>
-            <span className="key-cap">ESC</span>
+            <span>Cinematic Cam / Pause</span>
+            <span className="key-cap">C / ESC</span>
           </div>
         </div>
 
-        <button type="button" className="primary-btn" onClick={onStartRace}>
-          <Play size={20} fill="currentColor" />
-          Start Race
+        <button type="button" className="primary-btn" onClick={onStartRide}>
+          <Compass size={18} />
+          Begin Ride
         </button>
       </div>
     </div>

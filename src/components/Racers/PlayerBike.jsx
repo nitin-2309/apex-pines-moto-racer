@@ -7,43 +7,50 @@ import {
   PLAYER_CONFIG,
   WALL_OFFSET,
   TRACK_HALF_WIDTH,
-  TOTAL_LAPS,
 } from '../../game/constants';
 
 const _camTargetPos = new THREE.Vector3();
 const _camLookAt = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
+function computeGear(speedMs) {
+  const kmh = Math.abs(speedMs) * 3.6;
+  if (speedMs < -0.5) return 'R';
+  if (kmh < 2) return 'N';
+  if (kmh < 28) return '1';
+  if (kmh < 52) return '2';
+  if (kmh < 78) return '3';
+  if (kmh < 104) return '4';
+  if (kmh < 128) return '5';
+  return '6';
+}
+
 export default function PlayerBike({
   gamePhase,
   weather,
+  cinematicCam,
   raceStateRef,
   resetSignal,
 }) {
   const groupRef = useRef();
   const { camera } = useThree();
 
-  // Visual animation refs passed to MotorcycleModel
   const wheelRotRef = useRef(0);
   const steerRef = useRef(0);
   const leanRef = useRef(0);
   const brakeRef = useRef(false);
   const pitchRef = useRef(0);
 
-  // Physics state ref (mutated in useFrame for 60fps stability)
   const physRef = useRef({
     pos: new THREE.Vector3(),
     yaw: 0,
     speed: 0,
     steerInput: 0,
     t: 0,
-    lap: 1,
-    maxCheckpoint: 0,
-    finished: false,
-    finishTime: 0,
+    roadPitch: 0,
+    suspBob: 0,
   });
 
-  // Keyboard state
   const keysRef = useRef({
     left: false,
     right: false,
@@ -51,15 +58,14 @@ export default function PlayerBike({
     reverse: false,
   });
 
-  // Reset player to starting grid position
   useEffect(() => {
-    const startT = 0.992; // Just behind start line
+    const startT = 0.0;
     const p = TRACK_CURVE.getPointAt(startT);
     const tan = TRACK_CURVE.getTangentAt(startT).normalize();
     const right = new THREE.Vector3().crossVectors(tan, _up).normalize();
 
-    const startPos = p.clone().addScaledVector(right, 0.85);
-    const startYaw = Math.atan2(-tan.x, -tan.z); // Model faces -Z
+    const startPos = p.clone().addScaledVector(right, 1.3);
+    const startYaw = Math.atan2(-tan.x, -tan.z);
 
     physRef.current = {
       pos: startPos,
@@ -67,10 +73,8 @@ export default function PlayerBike({
       speed: 0,
       steerInput: 0,
       t: startT,
-      lap: 1,
-      maxCheckpoint: 0,
-      finished: false,
-      finishTime: 0,
+      roadPitch: 0,
+      suspBob: 0,
     };
 
     wheelRotRef.current = 0;
@@ -84,31 +88,24 @@ export default function PlayerBike({
       groupRef.current.rotation.set(0, startYaw, 0);
     }
 
-    // Snap camera behind player on reset
     const backDir = new THREE.Vector3(Math.sin(startYaw), 0, Math.cos(startYaw));
     camera.position
       .copy(startPos)
-      .addScaledVector(backDir, 6.2)
-      .add(new THREE.Vector3(0, 2.8, 0));
-    camera.lookAt(startPos.x, startPos.y + 1.1, startPos.z);
+      .addScaledVector(backDir, 5.5)
+      .add(new THREE.Vector3(0, 2.3, 0));
+    camera.lookAt(startPos.x, startPos.y + 1.15, startPos.z);
 
     if (raceStateRef.current) {
       raceStateRef.current.racers.player = {
         id: 'player',
         name: PLAYER_CONFIG.name,
-        color: PLAYER_CONFIG.color,
-        lap: 1,
         t: startT,
-        totalProgress: -0.008,
         speed: 0,
-        finished: false,
-        finishTime: null,
         pos: startPos.clone(),
       };
     }
   }, [resetSignal, camera, raceStateRef]);
 
-  // Keyboard listeners with scroll prevention
   useEffect(() => {
     const preventKeys = new Set([
       'ArrowLeft',
@@ -154,26 +151,25 @@ export default function PlayerBike({
     };
   }, []);
 
-  useFrame((_, rawDelta) => {
+  useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const phys = physRef.current;
 
-    // Gentle orbit camera on title menu
     if (gamePhase === 'menu') {
-      const time = performance.now() * 0.00035;
+      const time = state.clock.elapsedTime * 0.22;
       const focus = phys.pos;
       camera.position.set(
-        focus.x + Math.sin(time) * 6.5,
-        focus.y + 2.6,
-        focus.z + Math.cos(time) * 6.5
+        focus.x + Math.sin(time) * 6.2,
+        focus.y + 2.2,
+        focus.z + Math.cos(time) * 6.2
       );
-      camera.lookAt(focus.x, focus.y + 0.9, focus.z);
+      camera.lookAt(focus.x, focus.y + 0.95, focus.z);
       return;
     }
 
     if (gamePhase === 'paused') return;
 
-    const canControl = gamePhase === 'racing' && !phys.finished;
+    const canControl = gamePhase === 'riding';
     const keys = keysRef.current;
     const grip = weather.gripMultiplier;
 
@@ -188,33 +184,34 @@ export default function PlayerBike({
         break;
       }
     }
-    const effectiveGrip = inPuddle ? grip * 0.78 : grip;
+    const effectiveGrip = inPuddle ? grip * 0.8 : grip;
 
-    // Acceleration, braking & reverse
-    const maxForwardSpeed = 52.0 * (inPuddle ? 0.92 : 1.0);
-    const maxReverseSpeed = -12.0;
+    // Track info & mountain slope physics
+    const currentTrack = getNearestTrackInfo(phys.pos.x, phys.pos.z, phys.t);
+    const slopeGravity = -currentTrack.slope * 9.5; // Uphill resists, downhill assists
+
+    const maxForwardSpeed = 38.5 * (inPuddle ? 0.92 : 1.0); // ~138 km/h realistic mountain pass pace
+    const maxReverseSpeed = -8.5;
     let targetPitch = 0;
     let isBraking = false;
 
     if (canControl) {
       if (keys.accel) {
-        const accelForce = (32.0 - Math.max(0, phys.speed) * 0.36) * effectiveGrip;
-        phys.speed = Math.min(maxForwardSpeed, phys.speed + accelForce * dt);
-        targetPitch = 0.05;
+        const accelForce = (18.5 - Math.max(0, phys.speed) * 0.32) * effectiveGrip;
+        phys.speed = Math.min(maxForwardSpeed, phys.speed + (accelForce + slopeGravity * 0.45) * dt);
+        targetPitch = 0.032; // Subtle rear squat
       } else if (keys.reverse) {
-        if (phys.speed > 0.5) {
-          // Braking hard
-          phys.speed = Math.max(0, phys.speed - 38.0 * effectiveGrip * dt);
+        if (phys.speed > 0.4) {
+          phys.speed = Math.max(0, phys.speed - 28.0 * effectiveGrip * dt);
           isBraking = true;
-          targetPitch = -0.065;
+          targetPitch = -0.048; // Front fork dive under braking
         } else {
-          // Reverse gear
-          phys.speed = Math.max(maxReverseSpeed, phys.speed - 14.0 * dt);
+          phys.speed = Math.max(maxReverseSpeed, phys.speed - 10.0 * dt);
           isBraking = true;
         }
       } else {
-        // Natural rolling resistance & aero drag
-        const drag = 6.5 + Math.abs(phys.speed) * 0.12;
+        const drag = 4.2 + Math.abs(phys.speed) * 0.09;
+        phys.speed += slopeGravity * 0.35 * dt;
         if (phys.speed > 0) {
           phys.speed = Math.max(0, phys.speed - drag * dt);
         } else if (phys.speed < 0) {
@@ -222,88 +219,65 @@ export default function PlayerBike({
         }
       }
 
-      // Smooth steering
+      // Smooth continuous steering
       const targetSteer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-      phys.steerInput = THREE.MathUtils.lerp(phys.steerInput, targetSteer, dt * 8.5);
-    } else {
-      // Coast to a stop on finish or countdown
-      phys.speed = THREE.MathUtils.lerp(phys.speed, 0, dt * 2.0);
-      phys.steerInput = THREE.MathUtils.lerp(phys.steerInput, 0, dt * 6.0);
+      phys.steerInput = THREE.MathUtils.lerp(phys.steerInput, targetSteer, dt * 6.5);
     }
 
-    // Apply steering to yaw (speed-sensitive)
-    const speedFactor = Math.min(1, Math.abs(phys.speed) / 9.0);
+    // Natural speed-dependent steering rate
+    const speedFactor = Math.min(1, Math.abs(phys.speed) / 8.0);
     const reverseSign = phys.speed >= -0.1 ? 1 : -1;
-    const turnRate = 2.05 * effectiveGrip * speedFactor * reverseSign;
+    const turnRate = 1.65 * effectiveGrip * speedFactor * reverseSign;
     phys.yaw += phys.steerInput * turnRate * dt;
 
-    // Move forward along -Z local axis rotated by yaw
     const forwardX = -Math.sin(phys.yaw);
     const forwardZ = -Math.cos(phys.yaw);
     phys.pos.x += forwardX * phys.speed * dt;
     phys.pos.z += forwardZ * phys.speed * dt;
 
-    // Track constraint, elevation, & tree/guardrail collision
+    // Road elevation, gravel shoulder drag, & cliff/rock wall boundary
     const trackInfo = getNearestTrackInfo(phys.pos.x, phys.pos.z, phys.t);
     phys.pos.y = trackInfo.roadHeight;
+    phys.t = trackInfo.t;
 
-    // Off-road shoulder slowdown
     if (trackInfo.distFromCenter > TRACK_HALF_WIDTH) {
-      phys.speed *= 1 - 0.65 * dt;
+      phys.speed *= 1 - 0.55 * dt;
     }
 
-    // Hard boundary collision against guardrails & forest trees
     if (trackInfo.distFromCenter > WALL_OFFSET) {
       const sign = trackInfo.lateralOffset > 0 ? 1 : -1;
       const clampedOffset = sign * WALL_OFFSET;
       phys.pos.x = trackInfo.sample.point.x + trackInfo.sample.right.x * clampedOffset;
       phys.pos.z = trackInfo.sample.point.z + trackInfo.sample.right.z * clampedOffset;
 
-      // Deflect speed & gently align yaw with track tangent
-      phys.speed *= 0.68;
+      phys.speed *= 0.72;
       const trackYaw = Math.atan2(-trackInfo.sample.tangent.x, -trackInfo.sample.tangent.z);
       let diff = trackYaw - phys.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      phys.yaw += diff * 0.35;
+      phys.yaw += diff * 0.3;
     }
 
-    // Lap & checkpoint tracking
-    const prevT = phys.t;
-    const newT = trackInfo.t;
+    // Subtle suspension response to asphalt imperfections
+    const roadBump =
+      Math.abs(phys.speed) > 2
+        ? Math.sin(state.clock.elapsedTime * 16) * 0.008 * Math.min(1, Math.abs(phys.speed) / 25)
+        : 0;
+    phys.suspBob = THREE.MathUtils.lerp(phys.suspBob, roadBump, dt * 12);
 
-    if (newT > 0.25 && newT < 0.75) {
-      phys.maxCheckpoint = Math.max(phys.maxCheckpoint, 1);
-    }
-    if (newT >= 0.75 && phys.maxCheckpoint === 1) {
-      phys.maxCheckpoint = 2;
-    }
+    // Realistic road pitch & natural lean
+    const targetRoadPitch = Math.asin(THREE.MathUtils.clamp(trackInfo.slope, -0.4, 0.4));
+    phys.roadPitch = THREE.MathUtils.lerp(phys.roadPitch, targetRoadPitch, dt * 6);
 
-    // Crossed start/finish line forward (from ~0.95 to ~0.05)
-    if (prevT > 0.85 && newT < 0.15) {
-      if (phys.maxCheckpoint === 2) {
-        if (phys.lap >= TOTAL_LAPS) {
-          phys.finished = true;
-          phys.finishTime = raceStateRef.current.elapsedTime;
-        } else {
-          phys.lap += 1;
-          phys.maxCheckpoint = 0;
-        }
-      }
-    }
-    phys.t = newT;
-
-    // Update visual animation refs
     wheelRotRef.current -= phys.speed * dt * 2.8;
     steerRef.current = phys.steerInput;
-    const targetLean = phys.steerInput * 0.48 * Math.min(1, Math.abs(phys.speed) / 14);
-    leanRef.current = THREE.MathUtils.lerp(leanRef.current, targetLean, dt * 8.0);
+    const targetLean = phys.steerInput * 0.38 * Math.min(1, Math.abs(phys.speed) / 14);
+    leanRef.current = THREE.MathUtils.lerp(leanRef.current, targetLean, dt * 6.5);
     brakeRef.current = isBraking;
-    pitchRef.current = THREE.MathUtils.lerp(pitchRef.current, targetPitch, dt * 7.0);
+    pitchRef.current = THREE.MathUtils.lerp(pitchRef.current, targetPitch + phys.roadPitch, dt * 6.5);
 
-    // Sync group transform & bike slope pitch
     if (groupRef.current) {
-      groupRef.current.position.copy(phys.pos);
+      groupRef.current.position.set(phys.pos.x, phys.pos.y + phys.suspBob, phys.pos.z);
       groupRef.current.rotation.set(0, phys.yaw, 0);
       const modelGroup = groupRef.current.children[0];
       if (modelGroup?.userData?.updateVisuals) {
@@ -311,56 +285,44 @@ export default function PlayerBike({
       }
     }
 
-    // Update shared race state for HUD, AI awareness & puddle splash particles
     if (raceStateRef.current) {
-      const progress =
-        phys.t > 0.9 && phys.lap === 1 && phys.maxCheckpoint === 0
-          ? phys.t - 1
-          : phys.lap - 1 + phys.t;
-
       raceStateRef.current.racers.player = {
         id: 'player',
         name: PLAYER_CONFIG.name,
-        color: PLAYER_CONFIG.color,
-        lap: phys.lap,
         t: phys.t,
-        totalProgress: phys.finished ? TOTAL_LAPS + 1 : progress,
         speed: Math.abs(phys.speed),
-        finished: phys.finished,
-        finishTime: phys.finishTime,
         pos: phys.pos.clone(),
       };
-      raceStateRef.current.playerInPuddle = inPuddle && Math.abs(phys.speed) > 6;
+      raceStateRef.current.playerInPuddle = inPuddle && Math.abs(phys.speed) > 4;
       raceStateRef.current.playerPos.copy(phys.pos);
       raceStateRef.current.playerSpeed = phys.speed;
+      raceStateRef.current.playerGear = computeGear(phys.speed);
     }
 
-    // === THIRD-PERSON CHASE CAMERA ===
-    const speedNorm = Math.min(1, Math.abs(phys.speed) / 52);
-    const camDist = 5.3 + speedNorm * 1.1;
-    const camHeight = 2.4 + speedNorm * 0.22;
+    // === CINEMATIC / THIRD-PERSON MOUNTAIN CAMERA ===
+    const speedNorm = Math.min(1, Math.abs(phys.speed) / 38.5);
+    const camDist = cinematicCam ? 6.8 + speedNorm * 0.9 : 4.8 + speedNorm * 0.7;
+    const camHeight = (cinematicCam ? 2.85 : 2.15) - trackInfo.slope * 1.4;
 
-    // Slight turn-in lag so the player sees the lean angle cinematically
-    const camYaw = phys.yaw - leanRef.current * 0.28;
+    const camYaw = phys.yaw - leanRef.current * 0.22;
     _camTargetPos.set(
       phys.pos.x + Math.sin(camYaw) * camDist,
       phys.pos.y + camHeight,
       phys.pos.z + Math.cos(camYaw) * camDist
     );
 
-    camera.position.lerp(_camTargetPos, 1 - Math.exp(-10.5 * dt));
+    camera.position.lerp(_camTargetPos, 1 - Math.exp(-8.0 * dt));
 
     _camLookAt.set(
-      phys.pos.x - Math.sin(phys.yaw) * 7.2,
-      phys.pos.y + 1.15,
-      phys.pos.z - Math.cos(phys.yaw) * 7.2
+      phys.pos.x - Math.sin(phys.yaw) * 8.0,
+      phys.pos.y + 1.2 + trackInfo.slope * 2.2,
+      phys.pos.z - Math.cos(phys.yaw) * 8.0
     );
     camera.lookAt(_camLookAt);
 
-    // Dynamic FOV for sense of speed
-    const targetFov = 62 + speedNorm * 18;
+    const targetFov = (cinematicCam ? 68 : 56) + speedNorm * 10;
     if (Math.abs(camera.fov - targetFov) > 0.05) {
-      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 5);
+      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 4);
       camera.updateProjectionMatrix();
     }
   });

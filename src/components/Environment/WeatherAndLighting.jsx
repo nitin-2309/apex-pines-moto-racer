@@ -284,27 +284,25 @@ export default function WeatherAndLighting({ weather, raceStateRef }) {
       <color attach="background" args={[weather.skyColor]} />
       <fogExp2 attach="fog" args={[weather.fogColor, weather.fogDensity]} />
 
-      {/* Realistic Daytime Sky */}
+      {/* Realistic Himalayan Sky */}
       {weather.isDay && (
         <Sky
           distance={4500}
-          sunPosition={[110, 75, 80]}
-          inclination={0.49}
-          azimuth={0.25}
-          turbidity={4.5}
-          rayleigh={1.2}
+          sunPosition={weather.sunPos || [120, 62, 85]}
+          turbidity={weather.turbidity || 6.5}
+          rayleigh={weather.rayleigh || 1.6}
         />
       )}
 
       {/* Natural Hemisphere Ambient Light */}
       <hemisphereLight
-        args={[weather.sunColor, '#3b5820', weather.ambientIntensity]}
+        args={[weather.sunColor, '#3b4236', weather.ambientIntensity]}
       />
 
-      {/* Focused Directional Sun Light casting crisp tree & rider shadows */}
+      {/* Focused Directional Sun Light casting crisp mountain, tree & rider shadows */}
       <directionalLight
         ref={sunLightRef}
-        position={[55, 75, 40]}
+        position={weather.sunPos || [55, 75, 40]}
         intensity={weather.sunIntensity}
         color={weather.sunColor}
         castShadow
@@ -320,11 +318,11 @@ export default function WeatherAndLighting({ weather, raceStateRef }) {
       />
       <object3D ref={sunTargetRef} position={[0, 0, 0]} />
 
-      {/* Lightweight environment map for realistic puddle, visor & metal reflections */}
+      {/* Lightweight environment map for realistic puddle, visor & metallic paint reflections */}
       <Environment resolution={64} frames={1}>
         <Lightformer
           form="rect"
-          intensity={weather.isDay ? 2.4 : 1.5}
+          intensity={weather.isDay ? 2.2 : 1.4}
           color={weather.sunColor}
           scale={[50, 20, 1]}
           position={[0, 25, -25]}
@@ -332,16 +330,15 @@ export default function WeatherAndLighting({ weather, raceStateRef }) {
         />
         <Lightformer
           form="rect"
-          intensity={weather.isDay ? 1.4 : 0.8}
-          color={weather.isDay ? '#8fc7f0' : '#2c4a34'}
+          intensity={weather.isDay ? 1.3 : 0.8}
+          color={weather.isDay ? '#9ec4db' : '#2c3d47'}
           scale={[70, 25, 1]}
           position={[0, 10, 30]}
           rotation={[0, Math.PI, 0]}
         />
       </Environment>
 
-      {/* Sunlight Shafts, Rain, Muddy Puddle Splash & Rear-Tire Dirt Kick-up */}
-      <SunbeamsSystem raceStateRef={raceStateRef} enabled={Boolean(weather.isDay)} />
+      {/* Rain, Puddle Water Splashes & Road Gravel/Dust Particles */}
       <RainSystem count={weather.rainCount} />
       <PuddleSplashSystem raceStateRef={raceStateRef} />
       <DirtKickupSystem raceStateRef={raceStateRef} />

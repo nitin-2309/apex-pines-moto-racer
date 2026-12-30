@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useLayoutEffect } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   TRACK_SAMPLES,
@@ -20,7 +21,7 @@ function mulberry32(seed) {
 
 function isNearTrack(x, z, minDist) {
   const minDistSq = minDist * minDist;
-  for (let i = 0; i < TRACK_SAMPLES.length; i += 2) {
+  for (let i = 0; i < TRACK_SAMPLES.length; i += 3) {
     const p = TRACK_SAMPLES[i].point;
     const dx = x - p.x;
     const dz = z - p.z;
@@ -29,24 +30,156 @@ function isNearTrack(x, z, minDist) {
   return false;
 }
 
-function isInsideLake(x, z) {
-  const dx = x - -115;
-  const dz = z - -30;
-  return dx * dx + dz * dz < 49 * 49;
+function isInsideRiver(x, z) {
+  const dx = x - -145;
+  const dz = z - -25;
+  return dx * dx + dz * dz < 60 * 60;
 }
 
-export default function ForestTerrain({ wetness = 1.0 }) {
+function Waterfall() {
+  const streamRef = useRef();
+  const mistRef = useRef();
+
+  const mistPositions = useMemo(() => {
+    const arr = new Float32Array(60 * 3);
+    for (let i = 0; i < 60; i++) {
+      arr[i * 3 + 0] = (Math.random() - 0.5) * 6;
+      arr[i * 3 + 1] = Math.random() * 4;
+      arr[i * 3 + 2] = (Math.random() - 0.5) * 4;
+    }
+    return arr;
+  }, []);
+
+  useFrame((state, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    if (streamRef.current) {
+      streamRef.current.material.opacity = 0.68 + Math.sin(state.clock.elapsedTime * 6) * 0.08;
+    }
+    if (mistRef.current) {
+      const pos = mistRef.current.geometry.attributes.position.array;
+      for (let i = 0; i < 60; i++) {
+        pos[i * 3 + 1] += dt * 1.8;
+        if (pos[i * 3 + 1] > 4.5) {
+          pos[i * 3 + 1] = 0.1;
+          pos[i * 3 + 0] = (Math.random() - 0.5) * 6;
+        }
+      }
+      mistRef.current.geometry.attributes.position.needsUpdate = true;
+    }
+  });
+
+  // Perched on rocky cliff overlooking the valley descent
+  return (
+    <group position={[92, 16, 212]} rotation={[0, -0.6, 0]}>
+      {/* Rocky Cliff Backing */}
+      <mesh position={[0, 12, -3]} castShadow receiveShadow>
+        <dodecahedronGeometry args={[14, 1]} />
+        <meshStandardMaterial color="#57595c" roughness={0.95} />
+      </mesh>
+      {/* Cascading Water Ribbon */}
+      <mesh ref={streamRef} position={[0, 11, 4.5]} rotation={[0.18, 0, 0]}>
+        <planeGeometry args={[4.2, 26]} />
+        <meshStandardMaterial
+          color="#d8eef8"
+          transparent
+          opacity={0.72}
+          roughness={0.1}
+          metalness={0.3}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      {/* Waterfall Base Pool */}
+      <mesh position={[0, -1.2, 7.5]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[7.5, 20]} />
+        <meshStandardMaterial color="#2a4b5c" roughness={0.08} metalness={0.85} />
+      </mesh>
+      {/* Rising Mist Spray */}
+      <points ref={mistRef} position={[0, -0.5, 7]}>
+        <bufferGeometry>
+          <bufferAttribute
+            attach="attributes-position"
+            count={60}
+            array={mistPositions}
+            itemSize={3}
+          />
+        </bufferGeometry>
+        <pointsMaterial color="#eaf5fa" size={0.9} transparent opacity={0.45} depthWrite={false} />
+      </points>
+    </group>
+  );
+}
+
+function MountainHouses() {
+  const houses = useMemo(
+    () => [
+      { x: -18, z: 95, rotY: 0.45, scale: 1.0 },
+      { x: -29, z: 108, rotY: 0.72, scale: 0.85 },
+      { x: 162, z: -132, rotY: -0.9, scale: 0.95 },
+    ],
+    []
+  );
+
+  return (
+    <group>
+      {houses.map((h, i) => {
+        const y = getTerrainHeight(h.x, h.z);
+        return (
+          <group
+            key={i}
+            position={[h.x, y, h.z]}
+            rotation={[0, h.rotY, 0]}
+            scale={[h.scale, h.scale, h.scale]}
+          >
+            {/* Stone Foundation & Walls */}
+            <mesh position={[0, 1.8, 0]} castShadow receiveShadow>
+              <boxGeometry args={[6.2, 3.6, 5.0]} />
+              <meshStandardMaterial color="#8c8376" roughness={0.92} />
+            </mesh>
+            {/* Timber Balcony Band */}
+            <mesh position={[0, 2.2, 2.55]} castShadow>
+              <boxGeometry args={[6.4, 0.35, 0.6]} />
+              <meshStandardMaterial color="#4a3525" roughness={0.88} />
+            </mesh>
+            {/* Pitched Slate Roof */}
+            <mesh position={[0, 4.7, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+              <coneGeometry args={[4.9, 2.6, 4]} />
+              <meshStandardMaterial color="#3c424a" roughness={0.85} />
+            </mesh>
+            {/* Warm Window Glow */}
+            <mesh position={[1.4, 1.9, 2.52]}>
+              <planeGeometry args={[0.9, 1.0]} />
+              <meshStandardMaterial
+                color="#ffd699"
+                emissive="#ffaa44"
+                emissiveIntensity={0.9}
+              />
+            </mesh>
+            <mesh position={[-1.4, 1.9, 2.52]}>
+              <planeGeometry args={[0.9, 1.0]} />
+              <meshStandardMaterial
+                color="#ffd699"
+                emissive="#ffaa44"
+                emissiveIntensity={0.9}
+              />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+export default function ForestTerrain({ wetness = 0.45 }) {
   const groundTexture = useMemo(() => createGroundTexture(), []);
   const barkTexture = useMemo(() => createBarkTexture(), []);
 
-  // Build displaced terrain geometry
   const terrainGeometry = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(820, 820, 72, 72);
+    const geo = new THREE.PlaneGeometry(1100, 1100, 88, 88);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i) + 85;
-      const z = pos.getZ(i) + 5;
+      const x = pos.getX(i) + 130;
+      const z = pos.getZ(i) + 10;
       pos.setX(i, x);
       pos.setZ(i, z);
       pos.setY(i, getTerrainHeight(x, z));
@@ -56,111 +189,106 @@ export default function ForestTerrain({ wetness = 1.0 }) {
   }, []);
 
   const { trees, rocks, bushes, grass } = useMemo(() => {
-    const rand = mulberry32(4219);
+    const rand = mulberry32(7331);
     const treeList = [];
     const rockList = [];
     const bushList = [];
     const grassList = [];
 
-    // 1. Tall moss-bark trees hugging both sides of the narrow dirt path
-    for (let i = 0; i < TRACK_SAMPLES.length; i += 2) {
+    // 1. Himalayan deodar/pine forest along mountain slopes (leaving cliff views open)
+    for (let i = 0; i < TRACK_SAMPLES.length; i += 3) {
       const s = TRACK_SAMPLES[i];
       for (const side of [-1, 1]) {
-        if (rand() < 0.9) {
-          const dist = WALL_OFFSET + 1.2 + rand() * 3.5;
-          const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 1.6;
-          const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 1.6;
-          if (!isNearTrack(x, z, WALL_OFFSET + 1.0) && !isInsideLake(x, z)) {
+        // Leave occasional scenic mountain valley overlooks open
+        if (side === -1 && s.point.y > 22 && rand() < 0.55) continue;
+
+        if (rand() < 0.78) {
+          const dist = WALL_OFFSET + 2.5 + rand() * 8.0;
+          const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 3.0;
+          const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 3.0;
+          if (!isNearTrack(x, z, WALL_OFFSET + 2.0) && !isInsideRiver(x, z)) {
             treeList.push({
               x,
               y: getTerrainHeight(x, z),
               z,
-              scale: 0.9 + rand() * 0.75,
+              scale: 0.95 + rand() * 0.9,
               rotY: rand() * Math.PI * 2,
-              leanX: (rand() - 0.5) * 0.14,
-              leanZ: (rand() - 0.5) * 0.14,
               hueShift: rand(),
             });
           }
         }
-        if (rand() < 0.76) {
-          const dist = WALL_OFFSET + 7.0 + rand() * 18;
-          const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 5;
-          const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 5;
-          if (!isNearTrack(x, z, WALL_OFFSET + 2.5) && !isInsideLake(x, z)) {
+        if (rand() < 0.65) {
+          const dist = WALL_OFFSET + 12 + rand() * 24;
+          const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 6;
+          const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 6;
+          if (!isNearTrack(x, z, WALL_OFFSET + 3.5) && !isInsideRiver(x, z)) {
             treeList.push({
               x,
               y: getTerrainHeight(x, z),
               z,
-              scale: 1.05 + rand() * 0.9,
+              scale: 1.1 + rand() * 1.0,
               rotY: rand() * Math.PI * 2,
-              leanX: (rand() - 0.5) * 0.12,
-              leanZ: (rand() - 0.5) * 0.12,
               hueShift: rand(),
             });
           }
         }
       }
 
-      // Mossy boulders & bright forest ferns lining the path
-      if (i % 2 === 0) {
+      // Roadside boulders & mountain scrub
+      if (i % 3 === 0) {
         const side = rand() > 0.5 ? 1 : -1;
-        const dist = WALL_OFFSET + 0.5 + rand() * 5.0;
+        const dist = WALL_OFFSET + 1.2 + rand() * 7.0;
         const x = s.point.x + s.right.x * side * dist;
         const z = s.point.z + s.right.z * side * dist;
-        if (!isNearTrack(x, z, WALL_OFFSET + 0.35) && !isInsideLake(x, z)) {
-          if (rand() > 0.32) {
-            bushList.push({
-              x,
-              y: getTerrainHeight(x, z),
-              z,
-              scale: 0.65 + rand() * 0.95,
-              hueShift: rand(),
-            });
-          } else {
+        if (!isNearTrack(x, z, WALL_OFFSET + 0.9) && !isInsideRiver(x, z)) {
+          if (rand() > 0.48) {
             rockList.push({
               x,
               y: getTerrainHeight(x, z),
               z,
-              scale: 0.55 + rand() * 0.85,
+              scale: 0.65 + rand() * 1.4,
               rotY: rand() * Math.PI * 2,
+              hueShift: rand(),
+            });
+          } else {
+            bushList.push({
+              x,
+              y: getTerrainHeight(x, z),
+              z,
+              scale: 0.6 + rand() * 0.85,
               hueShift: rand(),
             });
           }
         }
       }
 
-      // Bright green moss/fern tufts along path edge
-      for (let g = 0; g < 2; g++) {
-        const side = rand() > 0.5 ? 1 : -1;
-        const dist = WALL_OFFSET + 0.3 + rand() * 3.8;
-        const x = s.point.x + s.right.x * side * dist;
-        const z = s.point.z + s.right.z * side * dist;
-        if (!isInsideLake(x, z)) {
-          grassList.push({
-            x,
-            y: getTerrainHeight(x, z),
-            z,
-            scale: 0.7 + rand() * 0.9,
-            rotY: rand() * Math.PI,
-          });
-        }
+      // Roadside mountain grass tufts
+      const gSide = rand() > 0.5 ? 1 : -1;
+      const gDist = WALL_OFFSET + 0.4 + rand() * 4.5;
+      const gx = s.point.x + s.right.x * gSide * gDist;
+      const gz = s.point.z + s.right.z * gSide * gDist;
+      if (!isInsideRiver(gx, gz)) {
+        grassList.push({
+          x: gx,
+          y: getTerrainHeight(gx, gz),
+          z: gz,
+          scale: 0.65 + rand() * 0.8,
+          rotY: rand() * Math.PI,
+        });
       }
     }
 
-    // 2. Background forest trees across the valley
-    for (let i = 0; i < 280; i++) {
-      const x = -220 + rand() * 600;
-      const z = -260 + rand() * 560;
-      if (!isNearTrack(x, z, WALL_OFFSET + 5.5) && !isInsideLake(x, z)) {
+    // 2. Valley & hillside deodar trees
+    for (let i = 0; i < 240; i++) {
+      const x = -260 + rand() * 780;
+      const z = -340 + rand() * 720;
+      if (!isNearTrack(x, z, WALL_OFFSET + 7.0) && !isInsideRiver(x, z)) {
         treeList.push({
           x,
           y: getTerrainHeight(x, z),
           z,
-          scale: 1.1 + rand() * 1.1,
+          scale: 1.1 + rand() * 1.2,
           rotY: rand() * Math.PI * 2,
-          leanX: (rand() - 0.5) * 0.1,
-          leanZ: (rand() - 0.5) * 0.1,
           hueShift: rand(),
         });
       }
@@ -170,8 +298,9 @@ export default function ForestTerrain({ wetness = 1.0 }) {
   }, []);
 
   const trunkRef = useRef();
-  const canopyLowRef = useRef();
-  const canopyTopRef = useRef();
+  const foliageLowRef = useRef();
+  const foliageMidRef = useRef();
+  const foliageTopRef = useRef();
   const rockRef = useRef();
   const bushRef = useRef();
   const grassRef = useRef();
@@ -181,66 +310,69 @@ export default function ForestTerrain({ wetness = 1.0 }) {
     const color = new THREE.Color();
 
     trees.forEach((t, i) => {
-      // Tall natural tree trunk with slight organic lean
-      dummy.position.set(t.x, t.y + 6.5 * t.scale, t.z);
-      dummy.rotation.set(t.leanX, t.rotY, t.leanZ);
+      dummy.position.set(t.x, t.y + 3.2 * t.scale, t.z);
+      dummy.rotation.set(0, t.rotY, 0);
       dummy.scale.set(t.scale, t.scale, t.scale);
       dummy.updateMatrix();
       trunkRef.current.setMatrixAt(i, dummy.matrix);
 
-      // Overhead sunlit leaf canopy (lower broad crown)
-      dummy.position.set(t.x + t.leanZ * 4, t.y + 12.2 * t.scale, t.z - t.leanX * 4);
-      dummy.rotation.set(0, t.rotY, 0);
-      dummy.scale.set(t.scale * 1.35, t.scale * 0.85, t.scale * 1.35);
+      dummy.position.set(t.x, t.y + 6.4 * t.scale, t.z);
+      dummy.scale.set(t.scale, t.scale, t.scale);
       dummy.updateMatrix();
-      canopyLowRef.current.setMatrixAt(i, dummy.matrix);
+      foliageLowRef.current.setMatrixAt(i, dummy.matrix);
 
-      // Upper sunlit leaf crown
-      dummy.position.set(t.x + t.leanZ * 5, t.y + 15.2 * t.scale, t.z - t.leanX * 5);
-      dummy.scale.set(t.scale * 1.05, t.scale * 0.8, t.scale * 1.05);
+      dummy.position.set(t.x, t.y + 9.4 * t.scale, t.z);
+      dummy.scale.set(t.scale * 0.82, t.scale * 0.9, t.scale * 0.82);
       dummy.updateMatrix();
-      canopyTopRef.current.setMatrixAt(i, dummy.matrix);
+      foliageMidRef.current.setMatrixAt(i, dummy.matrix);
 
-      // Sunlit forest canopy greens (warm lime-green to rich emerald)
-      color.setHSL(0.23 + t.hueShift * 0.06, 0.56, 0.34 + t.hueShift * 0.14);
-      canopyLowRef.current.setColorAt(i, color);
-      color.offsetHSL(-0.01, 0.04, 0.07);
-      canopyTopRef.current.setColorAt(i, color);
+      dummy.position.set(t.x, t.y + 12.0 * t.scale, t.z);
+      dummy.scale.set(t.scale * 0.6, t.scale * 0.8, t.scale * 0.6);
+      dummy.updateMatrix();
+      foliageTopRef.current.setMatrixAt(i, dummy.matrix);
+
+      // Natural Himalayan deodar/pine tones (muted deep cedar to olive)
+      color.setHSL(0.28 + t.hueShift * 0.05, 0.28 + t.hueShift * 0.1, 0.14 + t.hueShift * 0.08);
+      foliageLowRef.current.setColorAt(i, color);
+      color.offsetHSL(0, 0.02, 0.03);
+      foliageMidRef.current.setColorAt(i, color);
+      color.offsetHSL(0, 0.02, 0.03);
+      foliageTopRef.current.setColorAt(i, color);
     });
     trunkRef.current.instanceMatrix.needsUpdate = true;
-    canopyLowRef.current.instanceMatrix.needsUpdate = true;
-    canopyTopRef.current.instanceMatrix.needsUpdate = true;
-    if (canopyLowRef.current.instanceColor) canopyLowRef.current.instanceColor.needsUpdate = true;
-    if (canopyTopRef.current.instanceColor) canopyTopRef.current.instanceColor.needsUpdate = true;
+    foliageLowRef.current.instanceMatrix.needsUpdate = true;
+    foliageMidRef.current.instanceMatrix.needsUpdate = true;
+    foliageTopRef.current.instanceMatrix.needsUpdate = true;
+    if (foliageLowRef.current.instanceColor) foliageLowRef.current.instanceColor.needsUpdate = true;
+    if (foliageMidRef.current.instanceColor) foliageMidRef.current.instanceColor.needsUpdate = true;
+    if (foliageTopRef.current.instanceColor) foliageTopRef.current.instanceColor.needsUpdate = true;
 
     rocks.forEach((r, i) => {
-      dummy.position.set(r.x, r.y + 0.28 * r.scale, r.z);
+      dummy.position.set(r.x, r.y + 0.35 * r.scale, r.z);
       dummy.rotation.set(0.2, r.rotY, 0.1);
-      dummy.scale.set(r.scale * 1.25, r.scale * 0.8, r.scale);
+      dummy.scale.set(r.scale * 1.35, r.scale * 0.9, r.scale);
       dummy.updateMatrix();
       rockRef.current.setMatrixAt(i, dummy.matrix);
-      // Moss-tinted forest rocks
-      color.setHSL(0.22, 0.18 + r.hueShift * 0.15, 0.3 + r.hueShift * 0.12);
+      color.setHSL(0.08, 0.06, 0.28 + r.hueShift * 0.15);
       rockRef.current.setColorAt(i, color);
     });
     rockRef.current.instanceMatrix.needsUpdate = true;
     if (rockRef.current.instanceColor) rockRef.current.instanceColor.needsUpdate = true;
 
     bushes.forEach((b, i) => {
-      dummy.position.set(b.x, b.y + 0.42 * b.scale, b.z);
+      dummy.position.set(b.x, b.y + 0.4 * b.scale, b.z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(b.scale * 1.3, b.scale * 0.72, b.scale * 1.3);
+      dummy.scale.set(b.scale * 1.25, b.scale * 0.75, b.scale * 1.25);
       dummy.updateMatrix();
       bushRef.current.setMatrixAt(i, dummy.matrix);
-      // Bright sunlit moss mounds & ferns
-      color.setHSL(0.22 + b.hueShift * 0.05, 0.58, 0.34 + b.hueShift * 0.14);
+      color.setHSL(0.26 + b.hueShift * 0.06, 0.3, 0.2 + b.hueShift * 0.08);
       bushRef.current.setColorAt(i, color);
     });
     bushRef.current.instanceMatrix.needsUpdate = true;
     if (bushRef.current.instanceColor) bushRef.current.instanceColor.needsUpdate = true;
 
     grass.forEach((g, i) => {
-      dummy.position.set(g.x, g.y + 0.25 * g.scale, g.z);
+      dummy.position.set(g.x, g.y + 0.24 * g.scale, g.z);
       dummy.rotation.set(0, g.rotY, 0);
       dummy.scale.set(g.scale, g.scale, g.scale);
       dummy.updateMatrix();
@@ -249,16 +381,24 @@ export default function ForestTerrain({ wetness = 1.0 }) {
     grassRef.current.instanceMatrix.needsUpdate = true;
   }, [trees, rocks, bushes, grass]);
 
+  // Subtle mountain wind sway on roadside grass
+  useFrame((state) => {
+    if (grassRef.current) {
+      grassRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 1.4) * 0.004;
+    }
+  });
+
+  // Massive snow-capped Himalayan peaks ringing the horizon
   const mountains = useMemo(() => {
     const peaks = [];
-    const count = 22;
+    const count = 24;
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2;
-      const dist = 330 + (i % 3) * 45;
-      const x = 85 + Math.cos(angle) * dist;
-      const z = 5 + Math.sin(angle) * dist;
-      const height = 65 + (i % 4) * 28;
-      const radius = 85 + (i % 3) * 25;
+      const dist = 460 + (i % 3) * 65;
+      const x = 130 + Math.cos(angle) * dist;
+      const z = 10 + Math.sin(angle) * dist;
+      const height = 140 + (i % 4) * 45;
+      const radius = 145 + (i % 3) * 38;
       peaks.push({ x, z, height, radius, rotY: angle });
     }
     return peaks;
@@ -266,47 +406,56 @@ export default function ForestTerrain({ wetness = 1.0 }) {
 
   return (
     <group>
-      {/* Mossy Forest Floor Terrain */}
+      {/* Himalayan Mountain Terrain */}
       <mesh geometry={terrainGeometry} receiveShadow>
         <meshStandardMaterial
           map={groundTexture}
-          roughness={wetness > 0.7 ? 0.65 : 0.9}
+          roughness={wetness > 0.7 ? 0.65 : 0.92}
           metalness={0.03}
         />
       </mesh>
 
-      {/* Tall Bark-Textured Forest Trunks */}
+      {/* Deodar / Pine Forest */}
       <instancedMesh
         ref={trunkRef}
         args={[null, null, trees.length]}
         castShadow
         receiveShadow
       >
-        <cylinderGeometry args={[0.32, 0.56, 13.5, 8]} />
-        <meshStandardMaterial map={barkTexture} roughness={0.94} />
+        <cylinderGeometry args={[0.28, 0.48, 6.8, 7]} />
+        <meshStandardMaterial map={barkTexture} roughness={0.95} />
       </instancedMesh>
 
-      {/* Broad Sunlit Overhead Leaf Canopy */}
       <instancedMesh
-        ref={canopyLowRef}
+        ref={foliageLowRef}
         args={[null, null, trees.length]}
         castShadow
         receiveShadow
       >
-        <dodecahedronGeometry args={[3.4, 1]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.82} />
+        <coneGeometry args={[2.9, 5.4, 7]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.88} />
       </instancedMesh>
 
       <instancedMesh
-        ref={canopyTopRef}
+        ref={foliageMidRef}
+        args={[null, null, trees.length]}
+        castShadow
+        receiveShadow
+      >
+        <coneGeometry args={[2.4, 4.8, 7]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.86} />
+      </instancedMesh>
+
+      <instancedMesh
+        ref={foliageTopRef}
         args={[null, null, trees.length]}
         castShadow
       >
-        <dodecahedronGeometry args={[2.7, 1]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.8} />
+        <coneGeometry args={[1.8, 4.2, 7]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.85} />
       </instancedMesh>
 
-      {/* Moss-Covered Forest Rocks */}
+      {/* Mountain Boulders & Scrub */}
       <instancedMesh
         ref={rockRef}
         args={[null, null, rocks.length]}
@@ -314,10 +463,9 @@ export default function ForestTerrain({ wetness = 1.0 }) {
         receiveShadow
       >
         <dodecahedronGeometry args={[0.9, 0]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.88} />
+        <meshStandardMaterial color="#ffffff" roughness={0.9} />
       </instancedMesh>
 
-      {/* Lush Moss Mounds & Ferns */}
       <instancedMesh
         ref={bushRef}
         args={[null, null, bushes.length]}
@@ -325,26 +473,32 @@ export default function ForestTerrain({ wetness = 1.0 }) {
         receiveShadow
       >
         <icosahedronGeometry args={[0.85, 1]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.86} />
+        <meshStandardMaterial color="#ffffff" roughness={0.9} />
       </instancedMesh>
 
-      {/* Bright Grass & Fern Tufts */}
       <instancedMesh ref={grassRef} args={[null, null, grass.length]}>
-        <coneGeometry args={[0.38, 0.75, 4]} />
-        <meshStandardMaterial color="#588f24" roughness={0.88} />
+        <coneGeometry args={[0.32, 0.65, 4]} />
+        <meshStandardMaterial color="#4a5d32" roughness={0.9} />
       </instancedMesh>
 
-      {/* Distant Mountain Silhouette Ring */}
+      {/* Massive Snow-Capped Himalayan Peaks */}
       {mountains.map((m, idx) => (
-        <mesh
-          key={idx}
-          position={[m.x, m.height * 0.42 - 8, m.z]}
-          rotation={[0, m.rotY, 0]}
-        >
-          <coneGeometry args={[m.radius, m.height, 6]} />
-          <meshStandardMaterial color="#2b3f36" roughness={0.95} />
-        </mesh>
+        <group key={idx} position={[m.x, m.height * 0.42 - 14, m.z]} rotation={[0, m.rotY, 0]}>
+          <mesh>
+            <coneGeometry args={[m.radius, m.height, 7]} />
+            <meshStandardMaterial color="#3c454e" roughness={0.95} />
+          </mesh>
+          {/* Snow Cap */}
+          <mesh position={[0, m.height * 0.34, 0]}>
+            <coneGeometry args={[m.radius * 0.34, m.height * 0.34, 7]} />
+            <meshStandardMaterial color="#eef4f8" roughness={0.78} />
+          </mesh>
+        </group>
       ))}
+
+      {/* Cliff Waterfall & Isolated Mountain Houses */}
+      <Waterfall />
+      <MountainHouses />
     </group>
   );
 }
