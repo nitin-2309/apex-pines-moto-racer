@@ -99,18 +99,6 @@ export default function RaceHUD({
           </div>
         </div>
       )}
-
-      {/* Crash & Checkpoint Respawn Banner */}
-      {hud.crashed && (
-        <div className="crash-overlay">
-          <div className="crash-banner">
-            <div className="crash-title">CRASHED</div>
-            <div className="crash-sub">
-              {hud.crashReason || 'Major impact'} — Respawning at last checkpoint...
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

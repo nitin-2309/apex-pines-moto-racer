@@ -213,35 +213,6 @@ export default function PlayerBike({
 
     if (gamePhase === 'paused') return;
 
-    // Handle crash transition & checkpoint respawn
-    if (phys.crashed) {
-      phys.crashTimer -= dt;
-      if (phys.crashTimer <= 0) {
-        const cp = getCheckpointTransform(phys.lastCheckpointT);
-        phys.pos.copy(cp.pos);
-        phys.t = cp.t;
-        phys.yaw = cp.yaw;
-        phys.vel.set(0, 0, 0);
-        phys.speed = 0;
-        phys.steerInput = 0;
-        phys.grounded = true;
-        phys.airTime = 0;
-        phys.fallStartY = cp.pos.y;
-        phys.airPitch = 0;
-        phys.airRoll = 0;
-        phys.crashed = false;
-        phys.crashReason = '';
-      }
-      if (raceStateRef.current) {
-        raceStateRef.current.playerCrashed = phys.crashed;
-        raceStateRef.current.crashReason = phys.crashReason;
-      }
-      _camTargetPos.set(phys.pos.x + 5, phys.pos.y + 3.2, phys.pos.z + 5);
-      camera.position.lerp(_camTargetPos, 1 - Math.exp(-4 * dt));
-      camera.lookAt(phys.pos.x, phys.pos.y + 0.6, phys.pos.z);
-      return;
-    }
-
     const canControl = gamePhase === 'racing' && !phys.finished;
     const keys = keysRef.current;
     const grip = weather.gripMultiplier;
@@ -361,43 +332,29 @@ export default function PlayerBike({
       latestGround = sampleWorldGround(phys.pos.x, phys.pos.z, phys.t, phys.pos.y);
       phys.t = latestGround.trackInfo.t;
 
-      // Ground contact vs True Cliff Free Fall detection
+      // Ground contact vs airborne slope/jump physics (no crash state)
       const heightAboveGround = phys.pos.y - latestGround.groundY;
 
       if (phys.grounded) {
         if (heightAboveGround <= 2.4) {
-          // Normal road/slope contact (handles steep downhill grades smoothly without false free-fall!)
           phys.pos.y = latestGround.groundY;
           phys.vel.y = 0;
           phys.airTime = 0;
           phys.airPitch = THREE.MathUtils.lerp(phys.airPitch, 0, subDt * 10);
           phys.airRoll = THREE.MathUtils.lerp(phys.airRoll, 0, subDt * 10);
         } else {
-          // Crossed a genuine steep cliff drop-off (> 2.4m drop) -> enter free fall!
           phys.grounded = false;
           phys.airTime = 0;
           phys.fallStartY = phys.pos.y;
           phys.vel.y = Math.sin(phys.roadPitch) * phys.speed * 0.4;
         }
       } else {
-        // Currently airborne in free fall
         phys.airTime += subDt;
-        phys.airPitch = Math.min(0.65, phys.airPitch + 0.75 * subDt);
-        phys.airRoll += phys.steerInput * 0.8 * subDt;
+        phys.airPitch = Math.min(0.45, phys.airPitch + 0.55 * subDt);
+        phys.airRoll += phys.steerInput * 0.6 * subDt;
 
         if (phys.pos.y <= latestGround.groundY + 0.15) {
-          const dropHeight = phys.fallStartY - latestGround.groundY;
-          if (phys.airTime > 0.65 && dropHeight > 7.5 && phys.vel.y < -20.0) {
-            // Genuine major cliff impact crash
-            phys.crashed = true;
-            phys.crashTimer = 1.8;
-            phys.crashReason = 'Crashed after falling off mountain cliff';
-            phys.pos.y = latestGround.groundY;
-            phys.vel.set(0, 0, 0);
-            phys.speed = 0;
-            break;
-          }
-          // Soft landing
+          // Smooth landing back on wheels
           phys.pos.y = latestGround.groundY;
           phys.vel.y = 0;
           phys.grounded = true;
@@ -405,11 +362,15 @@ export default function PlayerBike({
         }
       }
 
-      // Deep valley out-of-bounds fall
-      if (phys.pos.y < -35) {
-        phys.crashed = true;
-        phys.crashTimer = 1.8;
-        phys.crashReason = 'Fell into deep mountain valley';
+      // Safety out-of-bounds recovery if riding far below world floor
+      if (phys.pos.y < -60) {
+        const cp = getCheckpointTransform(phys.lastCheckpointT);
+        phys.pos.copy(cp.pos);
+        phys.t = cp.t;
+        phys.yaw = cp.yaw;
+        phys.vel.set(0, 0, 0);
+        phys.speed = 0;
+        phys.grounded = true;
         break;
       }
 
