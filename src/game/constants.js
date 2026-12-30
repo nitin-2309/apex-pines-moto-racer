@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+export const TOTAL_LAPS = 1;
 export const ROAD_WIDTH = 5.6;
 export const TRACK_HALF_WIDTH = ROAD_WIDTH / 2;
 export const WALL_OFFSET = TRACK_HALF_WIDTH + 1.1;
@@ -138,39 +139,44 @@ export const WEATHER_PRESETS = {
   },
 };
 
-// Casual fellow riders on a mountain expedition (relaxed speeds, group riding)
-export const COMPANION_RIDERS = [
+// Competitive mountain AI racers (navigate hairpins naturally, no ridiculous speed)
+export const AI_RACERS = [
   {
-    id: 'rider-1',
+    id: 'ai-1',
     name: 'Aarav',
     color: '#2c3e50',
     helmetColor: '#e6e8eb',
     suitColor: '#1b1d22',
-    baseSpeed: 21.0,
-    laneOffset: -1.0,
-    startOffsetT: 0.004,
+    baseSpeed: 29.5,
+    cornerSkill: 0.9,
+    laneOffset: -1.1,
+    startOffsetT: -0.002,
   },
   {
-    id: 'rider-2',
+    id: 'ai-2',
     name: 'Kabir',
-    color: '#6e2c22',
+    color: '#8c2d19',
     helmetColor: '#22252a',
     suitColor: '#24201e',
-    baseSpeed: 20.5,
-    laneOffset: 1.0,
+    baseSpeed: 28.4,
+    cornerSkill: 0.87,
+    laneOffset: 1.1,
     startOffsetT: -0.005,
   },
   {
-    id: 'rider-3',
+    id: 'ai-3',
     name: 'Rohan',
-    color: '#34493b',
+    color: '#2d5a3c',
     helmetColor: '#c9a648',
     suitColor: '#1c1f1c',
-    baseSpeed: 21.5,
-    laneOffset: -0.8,
-    startOffsetT: -0.011,
+    baseSpeed: 27.6,
+    cornerSkill: 0.92,
+    laneOffset: 0.0,
+    startOffsetT: -0.008,
   },
 ];
+
+export const COMPANION_RIDERS = AI_RACERS;
 
 export const PLAYER_CONFIG = {
   id: 'player',

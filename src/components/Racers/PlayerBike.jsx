@@ -2,16 +2,20 @@ import React, { useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import MotorcycleModel from '../Motorcycle/MotorcycleModel';
-import { TRACK_CURVE, getNearestTrackInfo, PUDDLES } from '../../game/trackUtils';
+import { TRACK_CURVE } from '../../game/trackUtils';
 import {
   PLAYER_CONFIG,
-  WALL_OFFSET,
   TRACK_HALF_WIDTH,
+  TOTAL_LAPS,
 } from '../../game/constants';
 import {
   resolveStaticCollisions,
   resolveRiderCollisions,
 } from '../../game/collisionSystem';
+import {
+  sampleWorldGround,
+  getCheckpointTransform,
+} from '../../game/vehiclePhysics';
 
 const _camTargetPos = new THREE.Vector3();
 const _camLookAt = new THREE.Vector3();
@@ -47,12 +51,25 @@ export default function PlayerBike({
 
   const physRef = useRef({
     pos: new THREE.Vector3(),
+    vel: new THREE.Vector3(),
     yaw: 0,
     speed: 0,
     steerInput: 0,
-    t: 0,
+    t: 0.992,
+    lap: 1,
+    maxCheckpoint: 0,
+    finished: false,
+    finishTime: null,
+    grounded: true,
     roadPitch: 0,
     suspBob: 0,
+    airPitch: 0,
+    airRoll: 0,
+    crashed: false,
+    crashTimer: 0,
+    crashReason: '',
+    surfaceType: 'asphalt',
+    lastCheckpointT: 0.992,
   });
 
   const keysRef = useRef({
@@ -63,22 +80,35 @@ export default function PlayerBike({
   });
 
   useEffect(() => {
-    const startT = 0.0;
+    const startT = 0.992;
     const p = TRACK_CURVE.getPointAt(startT);
     const tan = TRACK_CURVE.getTangentAt(startT).normalize();
     const right = new THREE.Vector3().crossVectors(tan, _up).normalize();
 
-    const startPos = p.clone().addScaledVector(right, 1.3);
+    const startPos = p.clone().addScaledVector(right, 1.1);
     const startYaw = Math.atan2(-tan.x, -tan.z);
 
     physRef.current = {
-      pos: startPos,
+      pos: startPos.clone(),
+      vel: new THREE.Vector3(),
       yaw: startYaw,
       speed: 0,
       steerInput: 0,
       t: startT,
+      lap: 1,
+      maxCheckpoint: 0,
+      finished: false,
+      finishTime: null,
+      grounded: true,
       roadPitch: 0,
       suspBob: 0,
+      airPitch: 0,
+      airRoll: 0,
+      crashed: false,
+      crashTimer: 0,
+      crashReason: '',
+      surfaceType: 'asphalt',
+      lastCheckpointT: startT,
     };
 
     wheelRotRef.current = 0;
@@ -103,10 +133,18 @@ export default function PlayerBike({
       raceStateRef.current.racers.player = {
         id: 'player',
         name: PLAYER_CONFIG.name,
+        color: '#ff9500',
+        lap: 1,
         t: startT,
+        totalProgress: -0.008,
         speed: 0,
+        finished: false,
+        finishTime: null,
         pos: startPos.clone(),
       };
+      raceStateRef.current.playerCrashed = false;
+      raceStateRef.current.crashReason = '';
+      raceStateRef.current.surfaceType = 'asphalt';
     }
   }, [resetSignal, camera, raceStateRef]);
 
@@ -173,105 +211,191 @@ export default function PlayerBike({
 
     if (gamePhase === 'paused') return;
 
-    const canControl = gamePhase === 'riding';
+    // Handle crash transition & checkpoint respawn
+    if (phys.crashed) {
+      phys.crashTimer -= dt;
+      if (phys.crashTimer <= 0) {
+        const cp = getCheckpointTransform(phys.lastCheckpointT);
+        phys.pos.copy(cp.pos);
+        phys.yaw = cp.yaw;
+        phys.vel.set(0, 0, 0);
+        phys.speed = 0;
+        phys.steerInput = 0;
+        phys.grounded = true;
+        phys.airPitch = 0;
+        phys.airRoll = 0;
+        phys.crashed = false;
+        phys.crashReason = '';
+      }
+      if (raceStateRef.current) {
+        raceStateRef.current.playerCrashed = phys.crashed;
+        raceStateRef.current.crashReason = phys.crashReason;
+      }
+      // Keep camera watching the crashed bike
+      _camTargetPos.set(phys.pos.x + 5, phys.pos.y + 3.2, phys.pos.z + 5);
+      camera.position.lerp(_camTargetPos, 1 - Math.exp(-4 * dt));
+      camera.lookAt(phys.pos.x, phys.pos.y + 0.6, phys.pos.z);
+      return;
+    }
+
+    const canControl = gamePhase === 'racing' && !phys.finished;
     const keys = keysRef.current;
     const grip = weather.gripMultiplier;
 
-    // Puddle detection
-    let inPuddle = false;
-    for (let i = 0; i < PUDDLES.length; i++) {
-      const pud = PUDDLES[i];
-      const dx = phys.pos.x - pud.position.x;
-      const dz = phys.pos.z - pud.position.z;
-      if (dx * dx + dz * dz < pud.radius * pud.radius) {
-        inPuddle = true;
-        break;
-      }
+    // Sample world ground (asphalt road, puddle, gravel shoulder, grass, or steep cliff)
+    const ground = sampleWorldGround(phys.pos.x, phys.pos.z, phys.t);
+    phys.surfaceType = ground.surfaceType;
+
+    // Surface-specific grip & rolling drag
+    let surfaceGrip = grip;
+    let surfaceDrag = 3.8;
+    if (ground.surfaceType === 'puddle') {
+      surfaceGrip = grip * 0.78;
+      surfaceDrag = 5.0;
+    } else if (ground.surfaceType === 'gravel') {
+      surfaceGrip = grip * 0.82;
+      surfaceDrag = 5.5;
+    } else if (ground.surfaceType === 'grass') {
+      surfaceGrip = grip * 0.75;
+      surfaceDrag = 7.2;
+    } else if (ground.surfaceType === 'cliff') {
+      surfaceGrip = grip * 0.35; // Loss of traction on steep rock cliffs
+      surfaceDrag = 9.0;
     }
-    const effectiveGrip = inPuddle ? grip * 0.8 : grip;
 
-    // Track info & mountain slope physics (uphill torque limitation + downhill pull)
-    const currentTrack = getNearestTrackInfo(phys.pos.x, phys.pos.z, phys.t);
-    const slopeGravity = -currentTrack.slope * 12.5;
-    const uphillTorqueFactor = currentTrack.slope > 0.05 ? Math.max(0.68, 1 - currentTrack.slope * 1.1) : 1.0;
+    // Update checkpoint when safely riding on the road
+    if (
+      phys.grounded &&
+      (ground.surfaceType === 'asphalt' || ground.surfaceType === 'puddle') &&
+      ground.trackInfo.distFromCenter <= TRACK_HALF_WIDTH
+    ) {
+      phys.lastCheckpointT = ground.trackInfo.t;
+    }
 
-    const maxForwardSpeed = 36.0 * uphillTorqueFactor * (inPuddle ? 0.92 : 1.0);
+    const slopeGravity = -ground.slope * 12.5;
+    const uphillTorque =
+      ground.slope > 0.05 ? Math.max(0.68, 1 - ground.slope * 1.1) : 1.0;
+
+    const maxForwardSpeed =
+      (ground.surfaceType === 'grass' ? 24.0 : 37.5) * uphillTorque * (ground.surfaceType === 'puddle' ? 0.92 : 1.0);
     const maxReverseSpeed = -7.5;
     let targetPitch = 0;
     let isBraking = false;
 
-    if (canControl) {
+    if (canControl && phys.grounded) {
       if (keys.accel) {
-        const accelForce = (17.0 * uphillTorqueFactor - Math.max(0, phys.speed) * 0.34) * effectiveGrip;
-        phys.speed = Math.min(maxForwardSpeed, phys.speed + (accelForce + slopeGravity * 0.5) * dt);
-        targetPitch = 0.032;
+        const accelForce =
+          (18.0 * uphillTorque - Math.max(0, phys.speed) * 0.34) * surfaceGrip;
+        phys.speed = Math.min(
+          maxForwardSpeed,
+          phys.speed + (accelForce + slopeGravity * 0.5) * dt
+        );
+        targetPitch = 0.035;
       } else if (keys.reverse) {
         if (phys.speed > 0.4) {
-          phys.speed = Math.max(0, phys.speed - 28.0 * effectiveGrip * dt);
+          phys.speed = Math.max(0, phys.speed - 28.0 * surfaceGrip * dt);
           isBraking = true;
-          targetPitch = -0.048;
+          targetPitch = -0.05;
         } else {
           phys.speed = Math.max(maxReverseSpeed, phys.speed - 9.5 * dt);
           isBraking = true;
         }
       } else {
-        const drag = 4.0 + Math.abs(phys.speed) * 0.09;
+        const drag = surfaceDrag + Math.abs(phys.speed) * 0.09;
         phys.speed += slopeGravity * 0.4 * dt;
-        if (phys.speed > 0) {
-          phys.speed = Math.max(0, phys.speed - drag * dt);
-        } else if (phys.speed < 0) {
-          phys.speed = Math.min(0, phys.speed + drag * dt);
-        }
+        if (phys.speed > 0) phys.speed = Math.max(0, phys.speed - drag * dt);
+        else if (phys.speed < 0) phys.speed = Math.min(0, phys.speed + drag * dt);
       }
 
-      // Smooth continuous steering
       const targetSteer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
       phys.steerInput = THREE.MathUtils.lerp(phys.steerInput, targetSteer, dt * 6.2);
+    } else if (!canControl && phys.grounded) {
+      phys.speed = THREE.MathUtils.lerp(phys.speed, 0, dt * 2.0);
+      phys.steerInput = THREE.MathUtils.lerp(phys.steerInput, 0, dt * 5.0);
     }
 
-    // Tight low-speed hairpin turning radius vs wide high-speed sweeping arc
-    const speedFactor = Math.min(1, Math.abs(phys.speed) / 5.5);
-    const speedNormTurn = Math.min(1, Math.abs(phys.speed) / 36.0);
-    const reverseSign = phys.speed >= -0.1 ? 1 : -1;
-    const turnRate = 2.35 * (1.28 - 0.52 * speedNormTurn) * effectiveGrip * speedFactor * reverseSign;
-    phys.yaw += phys.steerInput * turnRate * dt;
+    // Steering (only effective when grounded)
+    if (phys.grounded) {
+      const speedFactor = Math.min(1, Math.abs(phys.speed) / 5.5);
+      const speedNormTurn = Math.min(1, Math.abs(phys.speed) / 37.5);
+      const reverseSign = phys.speed >= -0.1 ? 1 : -1;
+      const turnRate =
+        2.35 * (1.28 - 0.52 * speedNormTurn) * surfaceGrip * speedFactor * reverseSign;
+      phys.yaw += phys.steerInput * turnRate * dt;
+    }
 
-    // 4-substep swept integration & continuous collision detection (prevents tunneling)
+    // 4-substep open-world 3D integration (NO invisible road boundaries!)
     const subSteps = 4;
     const subDt = dt / subSteps;
-    let trackInfo = currentTrack;
+    let latestGround = ground;
 
     for (let step = 0; step < subSteps; step++) {
       const forwardX = -Math.sin(phys.yaw);
       const forwardZ = -Math.cos(phys.yaw);
-      phys.pos.x += forwardX * phys.speed * subDt;
-      phys.pos.z += forwardZ * phys.speed * subDt;
 
-      trackInfo = getNearestTrackInfo(phys.pos.x, phys.pos.z, phys.t);
-      phys.pos.y = trackInfo.roadHeight;
-      phys.t = trackInfo.t;
-
-      // Mountain cliff / road edge boundary containment
-      if (trackInfo.distFromCenter > WALL_OFFSET) {
-        const sign = trackInfo.lateralOffset > 0 ? 1 : -1;
-        const clampedOffset = sign * WALL_OFFSET;
-        phys.pos.x = trackInfo.sample.point.x + trackInfo.sample.right.x * clampedOffset;
-        phys.pos.z = trackInfo.sample.point.z + trackInfo.sample.right.z * clampedOffset;
-
-        phys.speed *= 0.82;
-        const trackYaw = Math.atan2(-trackInfo.sample.tangent.x, -trackInfo.sample.tangent.z);
-        let diff = trackYaw - phys.yaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        phys.yaw += diff * 0.25;
+      if (phys.grounded) {
+        phys.vel.x = forwardX * phys.speed;
+        phys.vel.z = forwardZ * phys.speed;
+        // Steep cliff wall pushback (excessively steep surfaces are not climbable)
+        if (latestGround.surfaceType === 'cliff') {
+          phys.vel.x += latestGround.normal.x * 11.0;
+          phys.vel.z += latestGround.normal.z * 11.0;
+          phys.speed *= 0.94;
+        }
+      } else {
+        // Free-fall gravity!
+        phys.vel.y -= 22.0 * subDt;
       }
 
-      // Swept collision against trees & large rocks
+      phys.pos.x += phys.vel.x * subDt;
+      phys.pos.y += phys.vel.y * subDt;
+      phys.pos.z += phys.vel.z * subDt;
+
+      latestGround = sampleWorldGround(phys.pos.x, phys.pos.z, phys.t);
+      phys.t = latestGround.trackInfo.t;
+
+      // Ground contact vs Free Fall detection
+      if (phys.pos.y <= latestGround.groundY + 0.14) {
+        if (!phys.grounded && phys.vel.y < -13.5) {
+          // Hard cliff crash on impact!
+          phys.crashed = true;
+          phys.crashTimer = 2.0;
+          phys.crashReason = 'Crashed after falling off mountain cliff';
+          phys.pos.y = latestGround.groundY;
+          phys.vel.set(0, 0, 0);
+          phys.speed = 0;
+          break;
+        }
+        phys.pos.y = latestGround.groundY;
+        phys.vel.y = 0;
+        phys.grounded = true;
+        phys.airPitch = THREE.MathUtils.lerp(phys.airPitch, 0, subDt * 10);
+        phys.airRoll = THREE.MathUtils.lerp(phys.airRoll, 0, subDt * 10);
+      } else if (phys.pos.y > latestGround.groundY + 0.55) {
+        // Wheels lost ground contact -> entered free fall!
+        if (phys.grounded) {
+          phys.grounded = false;
+          // Preserve upward/downward launch momentum from road slope
+          phys.vel.y = Math.sin(phys.roadPitch) * phys.speed * 0.6;
+        }
+        phys.airPitch = Math.min(0.65, phys.airPitch + 0.75 * subDt);
+        phys.airRoll += phys.steerInput * 0.8 * subDt;
+      }
+
+      // Check deep valley out-of-bounds fall
+      if (phys.pos.y < -30) {
+        phys.crashed = true;
+        phys.crashTimer = 2.0;
+        phys.crashReason = 'Fell into deep mountain valley';
+        break;
+      }
+
+      // Collide with trees & large boulders
       const staticRes = resolveStaticCollisions(phys.pos, phys.yaw, phys.speed, 0.55);
       phys.speed = staticRes.speed;
       phys.yaw = staticRes.yaw;
 
-      // Rider-to-rider collision
+      // Collide with other racers
       phys.speed = resolveRiderCollisions(
         phys.pos,
         phys.speed,
@@ -281,27 +405,48 @@ export default function PlayerBike({
       );
     }
 
-    if (trackInfo.distFromCenter > TRACK_HALF_WIDTH) {
-      phys.speed *= 1 - 0.55 * dt;
+    // Lap & finish line progression (active racing system)
+    if (gamePhase === 'racing' && !phys.finished) {
+      const tNow = phys.t;
+      if (tNow > 0.25 && tNow < 0.75) {
+        phys.maxCheckpoint = Math.max(phys.maxCheckpoint, 1);
+      }
+      if (tNow >= 0.75 && phys.maxCheckpoint === 1) {
+        phys.maxCheckpoint = 2;
+      }
+      if (tNow < 0.15 && phys.maxCheckpoint === 2) {
+        if (phys.lap >= TOTAL_LAPS) {
+          phys.finished = true;
+          phys.finishTime = raceStateRef.current.elapsedTime;
+        } else {
+          phys.lap += 1;
+          phys.maxCheckpoint = 0;
+        }
+      }
     }
 
-    // Subtle suspension response to asphalt imperfections
+    // Suspension response & visual transforms
+    const bumpAmp =
+      phys.surfaceType === 'grass' ? 0.032 : phys.surfaceType === 'gravel' ? 0.02 : 0.008;
     const roadBump =
-      Math.abs(phys.speed) > 2
-        ? Math.sin(state.clock.elapsedTime * 16) * 0.008 * Math.min(1, Math.abs(phys.speed) / 25)
+      phys.grounded && Math.abs(phys.speed) > 2
+        ? Math.sin(state.clock.elapsedTime * 18) * bumpAmp * Math.min(1, Math.abs(phys.speed) / 25)
         : 0;
     phys.suspBob = THREE.MathUtils.lerp(phys.suspBob, roadBump, dt * 12);
 
-    // Realistic road pitch & natural lean
-    const targetRoadPitch = Math.asin(THREE.MathUtils.clamp(trackInfo.slope, -0.4, 0.4));
+    const targetRoadPitch = Math.asin(THREE.MathUtils.clamp(latestGround.slope, -0.45, 0.45));
     phys.roadPitch = THREE.MathUtils.lerp(phys.roadPitch, targetRoadPitch, dt * 6);
 
     wheelRotRef.current -= phys.speed * dt * 2.8;
     steerRef.current = phys.steerInput;
-    const targetLean = phys.steerInput * 0.38 * Math.min(1, Math.abs(phys.speed) / 14);
+    const targetLean = phys.grounded
+      ? phys.steerInput * 0.4 * Math.min(1, Math.abs(phys.speed) / 14)
+      : phys.airRoll;
     leanRef.current = THREE.MathUtils.lerp(leanRef.current, targetLean, dt * 6.5);
     brakeRef.current = isBraking;
-    pitchRef.current = THREE.MathUtils.lerp(pitchRef.current, targetPitch + phys.roadPitch, dt * 6.5);
+    pitchRef.current = phys.grounded
+      ? THREE.MathUtils.lerp(pitchRef.current, targetPitch + phys.roadPitch, dt * 6.5)
+      : -phys.airPitch;
 
     if (groupRef.current) {
       groupRef.current.position.set(phys.pos.x, phys.pos.y + phys.suspBob, phys.pos.z);
@@ -313,24 +458,40 @@ export default function PlayerBike({
     }
 
     if (raceStateRef.current) {
+      const progress =
+        phys.t > 0.9 && phys.lap === 1 && phys.maxCheckpoint === 0
+          ? phys.t - 1
+          : phys.lap - 1 + phys.t;
+
       raceStateRef.current.racers.player = {
         id: 'player',
         name: PLAYER_CONFIG.name,
+        color: '#ff9500',
+        lap: phys.lap,
         t: phys.t,
+        totalProgress: phys.finished ? TOTAL_LAPS + 1 : progress,
         speed: Math.abs(phys.speed),
+        finished: phys.finished,
+        finishTime: phys.finishTime,
         pos: phys.pos.clone(),
       };
-      raceStateRef.current.playerInPuddle = inPuddle && Math.abs(phys.speed) > 4;
+      raceStateRef.current.playerInPuddle =
+        phys.grounded && phys.surfaceType === 'puddle' && Math.abs(phys.speed) > 4;
       raceStateRef.current.playerPos.copy(phys.pos);
       raceStateRef.current.playerSpeed = phys.speed;
       raceStateRef.current.playerGear = computeGear(phys.speed);
+      raceStateRef.current.playerCrashed = phys.crashed;
+      raceStateRef.current.crashReason = phys.crashReason;
+      raceStateRef.current.surfaceType = phys.surfaceType;
     }
 
     // === CINEMATIC / THIRD-PERSON MOUNTAIN CAMERA ===
-    const speedNorm = Math.min(1, Math.abs(phys.speed) / 36.0);
-    const camDist = cinematicCam ? 6.8 + speedNorm * 0.9 : 4.8 + speedNorm * 0.7;
-    const camHeight = (cinematicCam ? 2.85 : 2.15) - trackInfo.slope * 1.6;
-    const microVib = Math.sin(state.clock.elapsedTime * 28) * 0.012 * speedNorm;
+    const speedNorm = Math.min(1, Math.abs(phys.speed) / 37.5);
+    const camDist = cinematicCam ? 6.8 + speedNorm * 0.9 : 4.9 + speedNorm * 0.7;
+    const camHeight = (cinematicCam ? 2.85 : 2.2) - latestGround.slope * 1.5;
+    const microVib = phys.grounded
+      ? Math.sin(state.clock.elapsedTime * 28) * 0.012 * speedNorm
+      : 0;
 
     const camYaw = phys.yaw - leanRef.current * 0.22;
     _camTargetPos.set(
@@ -339,16 +500,16 @@ export default function PlayerBike({
       phys.pos.z + Math.cos(camYaw) * camDist
     );
 
-    camera.position.lerp(_camTargetPos, 1 - Math.exp(-8.0 * dt));
+    camera.position.lerp(_camTargetPos, 1 - Math.exp(-8.5 * dt));
 
     _camLookAt.set(
-      phys.pos.x - Math.sin(phys.yaw) * 8.0,
-      phys.pos.y + 1.2 + trackInfo.slope * 2.2,
-      phys.pos.z - Math.cos(phys.yaw) * 8.0
+      phys.pos.x - Math.sin(phys.yaw) * 7.5,
+      phys.pos.y + 1.15 + latestGround.slope * 2.0,
+      phys.pos.z - Math.cos(phys.yaw) * 7.5
     );
     camera.lookAt(_camLookAt);
 
-    const targetFov = (cinematicCam ? 68 : 56) + speedNorm * 10;
+    const targetFov = (cinematicCam ? 68 : 58) + speedNorm * 10;
     if (Math.abs(camera.fov - targetFov) > 0.05) {
       camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 4);
       camera.updateProjectionMatrix();

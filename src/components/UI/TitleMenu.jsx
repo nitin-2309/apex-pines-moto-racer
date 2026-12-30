@@ -1,20 +1,20 @@
 import React from 'react';
-import { Compass, Mountain } from 'lucide-react';
+import { Play, Mountain } from 'lucide-react';
 import { WEATHER_PRESETS } from '../../game/constants';
 import '../../styles/Menu.css';
 
-export default function TitleMenu({ weatherId, onSelectWeather, onStartRide }) {
+export default function TitleMenu({ weatherId, onSelectWeather, onStartRace }) {
   return (
     <div className="menu-backdrop">
       <div className="menu-panel">
         <span className="menu-badge">
           <Mountain size={12} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-          Himalayan Mountain Pass
+          Open-World Mountain Racing
         </span>
         <h1 className="menu-title">HIMALAYA</h1>
         <p className="menu-subtitle">
-          Ride a realistic mountain pass through mist-covered valleys, rocky cliffs,
-          and pine forests alongside fellow motorcyclists.
+          Race three rivals across steep Himalayan switchbacks and sharp hairpins—with
+          full open-world freedom to leave the road, climb slopes, or fall off cliffs.
         </p>
 
         <div className="section-heading">Mountain Weather</div>
@@ -32,7 +32,7 @@ export default function TitleMenu({ weatherId, onSelectWeather, onStartRide }) {
           ))}
         </div>
 
-        <div className="section-heading">Riding Controls</div>
+        <div className="section-heading">Controls</div>
         <div className="controls-grid">
           <div className="control-row">
             <span>Throttle</span>
@@ -52,9 +52,9 @@ export default function TitleMenu({ weatherId, onSelectWeather, onStartRide }) {
           </div>
         </div>
 
-        <button type="button" className="primary-btn" onClick={onStartRide}>
-          <Compass size={18} />
-          Begin Ride
+        <button type="button" className="primary-btn" onClick={onStartRace}>
+          <Play size={18} fill="currentColor" />
+          Start Race
         </button>
       </div>
     </div>

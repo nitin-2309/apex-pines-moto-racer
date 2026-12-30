@@ -3,16 +3,16 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import MotorcycleModel from '../Motorcycle/MotorcycleModel';
 import { TRACK_CURVE, TRACK_LENGTH, getNearestTrackInfo } from '../../game/trackUtils';
-import { TRACK_HALF_WIDTH } from '../../game/constants';
+import { TRACK_HALF_WIDTH, TOTAL_LAPS } from '../../game/constants';
 import { resolveRiderCollisions } from '../../game/collisionSystem';
 
 const _up = new THREE.Vector3(0, 1, 0);
 
 /**
- * Fellow Mountain Motorcyclist:
- * Rides naturally along the Himalayan road at moderate touring speeds,
- * slows down smoothly before sharp bends, maintains safe spacing around
- * the player and other riders, and never disappears into the distance.
+ * Competitive Mountain AI Racer:
+ * Navigates the winding Himalayan mountain route naturally, slows down
+ * before tight 180-degree hairpins, avoids cliffs/collisions, and races competitively
+ * without unrealistically disappearing into the distance.
  */
 export default function AIRacer({
   config,
@@ -29,15 +29,19 @@ export default function AIRacer({
   const pitchRef = useRef(0);
 
   const aiRef = useRef({
-    t: 0,
+    t: 0.992,
     laneOffset: config.laneOffset,
     speed: 0,
     yaw: 0,
+    lap: 1,
+    maxCheckpoint: 0,
+    finished: false,
+    finishTime: null,
     pos: new THREE.Vector3(),
   });
 
   useEffect(() => {
-    const startT = (config.startOffsetT + 1) % 1;
+    const startT = (0.992 + (config.startOffsetT || 0) + 1) % 1;
     const p = TRACK_CURVE.getPointAt(startT);
     const tan = TRACK_CURVE.getTangentAt(startT).normalize();
     const right = new THREE.Vector3().crossVectors(tan, _up).normalize();
@@ -49,6 +53,10 @@ export default function AIRacer({
       laneOffset: config.laneOffset,
       speed: 0,
       yaw: startYaw,
+      lap: 1,
+      maxCheckpoint: 0,
+      finished: false,
+      finishTime: null,
       pos: startPos.clone(),
     };
 
@@ -67,8 +75,13 @@ export default function AIRacer({
       raceStateRef.current.racers[config.id] = {
         id: config.id,
         name: config.name,
+        color: config.color,
+        lap: 1,
         t: startT,
+        totalProgress: startT - 1,
         speed: 0,
+        finished: false,
+        finishTime: null,
         pos: startPos.clone(),
       };
     }
@@ -76,7 +89,7 @@ export default function AIRacer({
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
-    if (gamePhase !== 'riding') return;
+    if (gamePhase !== 'racing' && gamePhase !== 'finished') return;
 
     const ai = aiRef.current;
     const time = state.clock.elapsedTime;
@@ -88,50 +101,39 @@ export default function AIRacer({
       lookAheadT
     );
 
-    // Slow down noticeably before sharp mountain hairpin turns
-    const curveSlowdown = Math.min(0.62, lookAheadInfo.sample.curvature * 1.85);
-
-    // Stay in a relaxed group ride near the player's speed
-    const player = raceStateRef.current?.racers?.player;
-    const playerT = player?.t ?? 0;
-    const playerSpeed = player?.speed ?? 0;
-
-    let tDiff = playerT - ai.t;
-    if (tDiff > 0.5) tDiff -= 1;
-    if (tDiff < -0.5) tDiff += 1;
-
-    const cruiseBase = Math.max(9.0, Math.min(26.0, playerSpeed > 3 ? playerSpeed * 0.96 : config.baseSpeed * 0.55));
-    const paceAdjust = THREE.MathUtils.clamp(tDiff * 160.0, -7.0, 8.0);
-    const gentleWave = Math.sin(time * 0.4 + config.laneOffset) * 0.9;
+    // Slow down noticeably before sharp hairpin turns
+    const curveSlowdown = Math.min(0.58, lookAheadInfo.sample.curvature * 1.75);
+    const paceWave = Math.sin(time * 0.65 + config.laneOffset * 2) * 1.4;
 
     let targetSpeed =
-      (cruiseBase + paceAdjust + gentleWave) *
-      (1 - curveSlowdown) *
+      (config.baseSpeed + paceWave) *
+      (1 - curveSlowdown * (1.15 - (config.cornerSkill || 0.88) * 0.35)) *
       weather.gripMultiplier;
 
-    if (playerSpeed < 1.2 && Math.abs(tDiff) < 0.012) {
-      targetSpeed = Math.min(targetSpeed, 4.5);
+    if (ai.finished) {
+      targetSpeed = 10;
     }
 
-    // Safe spacing & collision avoidance with player and other riders
+    // Safe spacing & collision avoidance
     let avoidShift = 0;
     if (raceStateRef.current?.racers) {
       const others = Object.values(raceStateRef.current.racers);
       for (let i = 0; i < others.length; i++) {
         const other = others[i];
         if (!other || other.id === config.id || !other.pos) continue;
+        if (Math.abs(ai.pos.y - other.pos.y) > 2.5) continue;
         const dist = ai.pos.distanceTo(other.pos);
-        if (dist < 6.5) {
+        if (dist < 5.5) {
           const tan = TRACK_CURVE.getTangentAt(ai.t).normalize();
           const right = new THREE.Vector3().crossVectors(tan, _up).normalize();
           const toOther = new THREE.Vector3().subVectors(other.pos, ai.pos);
           const lateralDiff = toOther.dot(right);
           const forwardDiff = toOther.dot(tan);
 
-          if (forwardDiff > -1.5 && forwardDiff < 6.0) {
-            avoidShift += lateralDiff > 0 ? -1.4 : 1.4;
-            if (Math.abs(lateralDiff) < 1.4 && forwardDiff > 0) {
-              targetSpeed *= 0.78; // Match pace politely instead of aggressive overtaking
+          if (forwardDiff > -1.0 && forwardDiff < 5.0) {
+            avoidShift += lateralDiff > 0 ? -1.2 : 1.2;
+            if (Math.abs(lateralDiff) < 1.1 && forwardDiff > 0) {
+              targetSpeed *= 0.85;
             }
           }
         }
@@ -140,17 +142,33 @@ export default function AIRacer({
 
     const desiredLane = THREE.MathUtils.clamp(
       config.laneOffset + avoidShift,
-      -(TRACK_HALF_WIDTH - 1.1),
-      TRACK_HALF_WIDTH - 1.1
+      -(TRACK_HALF_WIDTH - 0.8),
+      TRACK_HALF_WIDTH - 0.8
     );
-    ai.laneOffset = THREE.MathUtils.lerp(ai.laneOffset, desiredLane, dt * 1.8);
+    ai.laneOffset = THREE.MathUtils.lerp(ai.laneOffset, desiredLane, dt * 2.2);
 
     const prevSpeed = ai.speed;
-    ai.speed = THREE.MathUtils.lerp(ai.speed, Math.max(0, targetSpeed), Math.min(1, dt * 1.6));
+    ai.speed = THREE.MathUtils.lerp(ai.speed, Math.max(0, targetSpeed), Math.min(1, dt * 2.0));
     const isBraking = ai.speed < prevSpeed - 0.08;
 
     const deltaT = (ai.speed * dt) / TRACK_LENGTH;
     ai.t = (ai.t + deltaT) % 1;
+
+    if (ai.t > 0.25 && ai.t < 0.75) {
+      ai.maxCheckpoint = Math.max(ai.maxCheckpoint, 1);
+    }
+    if (ai.t >= 0.75 && ai.maxCheckpoint === 1) {
+      ai.maxCheckpoint = 2;
+    }
+    if (ai.t < 0.15 && ai.maxCheckpoint === 2 && !ai.finished) {
+      if (ai.lap >= TOTAL_LAPS) {
+        ai.finished = true;
+        ai.finishTime = raceStateRef.current.elapsedTime;
+      } else {
+        ai.lap += 1;
+        ai.maxCheckpoint = 0;
+      }
+    }
 
     const point = TRACK_CURVE.getPointAt(ai.t);
     const tangent = TRACK_CURVE.getTangentAt(ai.t).normalize();
@@ -166,7 +184,7 @@ export default function AIRacer({
     ai.yaw += yawDiff * Math.min(1, dt * 6.5);
 
     wheelRotRef.current -= ai.speed * dt * 2.8;
-    const leanTarget = THREE.MathUtils.clamp(yawDiff * 2.4, -0.35, 0.35);
+    const leanTarget = THREE.MathUtils.clamp(yawDiff * 2.6, -0.38, 0.38);
     leanRef.current = THREE.MathUtils.lerp(leanRef.current, leanTarget, dt * 6.0);
     steerRef.current = THREE.MathUtils.clamp(yawDiff * 1.5, -0.5, 0.5);
     brakeRef.current = isBraking;
@@ -186,11 +204,21 @@ export default function AIRacer({
     }
 
     if (raceStateRef.current) {
+      const progress =
+        ai.t > 0.9 && ai.lap === 1 && ai.maxCheckpoint === 0
+          ? ai.t - 1
+          : ai.lap - 1 + ai.t;
+
       raceStateRef.current.racers[config.id] = {
         id: config.id,
         name: config.name,
+        color: config.color,
+        lap: ai.lap,
         t: ai.t,
+        totalProgress: ai.finished ? TOTAL_LAPS + 1 : progress,
         speed: ai.speed,
+        finished: ai.finished,
+        finishTime: ai.finishTime,
         pos: ai.pos.clone(),
       };
     }

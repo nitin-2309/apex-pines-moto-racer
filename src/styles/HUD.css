@@ -112,6 +112,78 @@
   color: #ffffff;
 }
 
+.minimal-race-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(12, 16, 20, 0.56);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.minimal-race-pill strong {
+  font-family: 'Orbitron', sans-serif;
+  color: #e8c488;
+}
+
+.pill-sep {
+  opacity: 0.35;
+}
+
+.hud-top-bar {
+  justify-content: space-between;
+}
+
+.countdown-overlay,
+.crash-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.countdown-text {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 6.5rem;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+}
+
+.countdown-text.is-go {
+  color: #a8e09a;
+}
+
+.crash-banner {
+  background: rgba(24, 12, 12, 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 80, 60, 0.45);
+  border-radius: 14px;
+  padding: 20px 32px;
+  text-align: center;
+}
+
+.crash-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: #ff5a45;
+  letter-spacing: 0.1em;
+}
+
+.crash-sub {
+  margin-top: 6px;
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
 @media (max-width: 720px) {
   .hud-overlay {
     padding: 12px 14px;
