@@ -37,15 +37,16 @@ export default function App() {
   // Keyboard shortcuts: Escape (Pause), C (Cinematic Cam), M (Mute)
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.code === 'Escape') {
+      const key = e.key?.toLowerCase();
+      if (e.code === 'Escape' || e.key === 'Escape') {
         setGamePhase((prev) => {
           if (prev === 'riding') return 'paused';
           if (prev === 'paused') return 'riding';
           return prev;
         });
-      } else if (e.code === 'KeyC' && gamePhase === 'riding') {
+      } else if ((e.code === 'KeyC' || key === 'c') && gamePhase === 'riding') {
         setCinematicCam((prev) => !prev);
-      } else if (e.code === 'KeyM' && gamePhase === 'riding') {
+      } else if ((e.code === 'KeyM' || key === 'm') && gamePhase === 'riding') {
         toggleMute();
       }
     };
