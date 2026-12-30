@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import MotorcycleModel from '../Motorcycle/MotorcycleModel';
 import { TRACK_CURVE, TRACK_LENGTH, getNearestTrackInfo } from '../../game/trackUtils';
 import { TRACK_HALF_WIDTH } from '../../game/constants';
+import { resolveRiderCollisions } from '../../game/collisionSystem';
 
 const _up = new THREE.Vector3(0, 1, 0);
 
@@ -156,6 +157,7 @@ export default function AIRacer({
     const right = new THREE.Vector3().crossVectors(tangent, _up).normalize();
 
     ai.pos.copy(point).addScaledVector(right, ai.laneOffset);
+    ai.speed = resolveRiderCollisions(ai.pos, ai.speed, config.id, raceStateRef.current?.racers, 0.65);
     const targetYaw = Math.atan2(-tangent.x, -tangent.z);
 
     let yawDiff = targetYaw - ai.yaw;

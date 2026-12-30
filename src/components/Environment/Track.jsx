@@ -51,15 +51,15 @@ export default function Track({ wetness = 0.45 }) {
       uvs.push(0, v);
       uvs.push(1, v);
 
-      // Irregular dirt/gravel erosion verges
-      const leftOuter = point.clone().addScaledVector(right, -(leftW + 1.8 + Math.sin(i * 0.5) * 0.4));
-      const rightOuter = point.clone().addScaledVector(right, rightW + 1.8 + Math.cos(i * 0.6) * 0.4);
+      // Irregular dirt/gravel erosion embankment skirts embedding road into terrain (zero gaps)
+      const leftOuter = point.clone().addScaledVector(right, -(leftW + 3.2 + Math.sin(i * 0.5) * 0.45));
+      const rightOuter = point.clone().addScaledVector(right, rightW + 3.2 + Math.cos(i * 0.6) * 0.45);
 
-      sLeftPos.push(leftOuter.x, leftOuter.y - 0.18, leftOuter.z);
+      sLeftPos.push(leftOuter.x, leftOuter.y - 1.15, leftOuter.z);
       sLeftPos.push(leftEdge.x, leftEdge.y + 0.015, leftEdge.z);
 
       sRightPos.push(rightEdge.x, rightEdge.y + 0.015, rightEdge.z);
-      sRightPos.push(rightOuter.x, rightOuter.y - 0.18, rightOuter.z);
+      sRightPos.push(rightOuter.x, rightOuter.y - 1.15, rightOuter.z);
 
       if (i < segments) {
         const base = i * 2;

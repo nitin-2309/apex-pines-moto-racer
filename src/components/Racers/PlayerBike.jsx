@@ -8,6 +8,10 @@ import {
   WALL_OFFSET,
   TRACK_HALF_WIDTH,
 } from '../../game/constants';
+import {
+  resolveStaticCollisions,
+  resolveRiderCollisions,
+} from '../../game/collisionSystem';
 
 const _camTargetPos = new THREE.Vector3();
 const _camLookAt = new THREE.Vector3();
@@ -232,32 +236,53 @@ export default function PlayerBike({
     const turnRate = 2.35 * (1.28 - 0.52 * speedNormTurn) * effectiveGrip * speedFactor * reverseSign;
     phys.yaw += phys.steerInput * turnRate * dt;
 
-    const forwardX = -Math.sin(phys.yaw);
-    const forwardZ = -Math.cos(phys.yaw);
-    phys.pos.x += forwardX * phys.speed * dt;
-    phys.pos.z += forwardZ * phys.speed * dt;
+    // 4-substep swept integration & continuous collision detection (prevents tunneling)
+    const subSteps = 4;
+    const subDt = dt / subSteps;
+    let trackInfo = currentTrack;
 
-    // Road elevation, gravel shoulder drag, & cliff/rock wall boundary
-    const trackInfo = getNearestTrackInfo(phys.pos.x, phys.pos.z, phys.t);
-    phys.pos.y = trackInfo.roadHeight;
-    phys.t = trackInfo.t;
+    for (let step = 0; step < subSteps; step++) {
+      const forwardX = -Math.sin(phys.yaw);
+      const forwardZ = -Math.cos(phys.yaw);
+      phys.pos.x += forwardX * phys.speed * subDt;
+      phys.pos.z += forwardZ * phys.speed * subDt;
+
+      trackInfo = getNearestTrackInfo(phys.pos.x, phys.pos.z, phys.t);
+      phys.pos.y = trackInfo.roadHeight;
+      phys.t = trackInfo.t;
+
+      // Mountain cliff / road edge boundary containment
+      if (trackInfo.distFromCenter > WALL_OFFSET) {
+        const sign = trackInfo.lateralOffset > 0 ? 1 : -1;
+        const clampedOffset = sign * WALL_OFFSET;
+        phys.pos.x = trackInfo.sample.point.x + trackInfo.sample.right.x * clampedOffset;
+        phys.pos.z = trackInfo.sample.point.z + trackInfo.sample.right.z * clampedOffset;
+
+        phys.speed *= 0.82;
+        const trackYaw = Math.atan2(-trackInfo.sample.tangent.x, -trackInfo.sample.tangent.z);
+        let diff = trackYaw - phys.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        phys.yaw += diff * 0.25;
+      }
+
+      // Swept collision against trees & large rocks
+      const staticRes = resolveStaticCollisions(phys.pos, phys.yaw, phys.speed, 0.55);
+      phys.speed = staticRes.speed;
+      phys.yaw = staticRes.yaw;
+
+      // Rider-to-rider collision
+      phys.speed = resolveRiderCollisions(
+        phys.pos,
+        phys.speed,
+        'player',
+        raceStateRef.current?.racers,
+        0.65
+      );
+    }
 
     if (trackInfo.distFromCenter > TRACK_HALF_WIDTH) {
       phys.speed *= 1 - 0.55 * dt;
-    }
-
-    if (trackInfo.distFromCenter > WALL_OFFSET) {
-      const sign = trackInfo.lateralOffset > 0 ? 1 : -1;
-      const clampedOffset = sign * WALL_OFFSET;
-      phys.pos.x = trackInfo.sample.point.x + trackInfo.sample.right.x * clampedOffset;
-      phys.pos.z = trackInfo.sample.point.z + trackInfo.sample.right.z * clampedOffset;
-
-      phys.speed *= 0.72;
-      const trackYaw = Math.atan2(-trackInfo.sample.tangent.x, -trackInfo.sample.tangent.z);
-      let diff = trackYaw - phys.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      phys.yaw += diff * 0.3;
     }
 
     // Subtle suspension response to asphalt imperfections

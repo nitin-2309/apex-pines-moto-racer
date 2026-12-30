@@ -119,7 +119,7 @@ export function getTerrainHeight(x, z) {
   }
 
   const dist = Math.sqrt(minDistSq);
-  const roadEdge = TRACK_HALF_WIDTH + 1.2;
+  const roadEdge = TRACK_HALF_WIDTH + 2.4;
 
   // Deep mountain river gorge on the west side
   const riverDx = x - -145;
@@ -131,10 +131,10 @@ export function getTerrainHeight(x, z) {
   }
 
   if (dist <= roadEdge) {
-    return nearestY - 0.15;
+    return nearestY - 0.38; // Always safely below spline road & embankment skirts
   }
 
-  const blend = Math.min(1, (dist - roadEdge) / 26);
+  const blend = Math.min(1, (dist - roadEdge) / 24);
   const smoothBlend = blend * blend * (3 - 2 * blend);
 
   // Steep mountain cliff wall on one side, deep valley drop-off on the other
@@ -143,12 +143,13 @@ export function getTerrainHeight(x, z) {
     (z - nearestSample.point.z) * nearestSample.right.z;
   const cliffOrValley =
     sideSign > 0
-      ? Math.min(85, (dist - roadEdge) * 1.15)
-      : -Math.min(68, (dist - roadEdge) * 0.85);
+      ? Math.min(90, (dist - roadEdge) * 1.2)
+      : -Math.min(72, (dist - roadEdge) * 0.9);
 
-  // Massive outer Himalayan mountain massif
+  // Continuous ridged mountain massif (no cone peaks needed)
   const radialDist = Math.sqrt((x - 125) * (x - 125) + (z - 0) * (z - 0));
-  const outerRidge = Math.max(0, (radialDist - 260) * 0.62);
+  const ridgeWave = Math.abs(Math.sin(x * 0.008 + z * 0.007)) * 38;
+  const outerRidge = Math.max(0, (radialDist - 240) * 0.68) + (radialDist > 210 ? ridgeWave : 0);
 
   const terrainOffset = mountainNoise(x, z) + cliffOrValley + outerRidge;
   return nearestY + terrainOffset * smoothBlend;
@@ -331,3 +332,77 @@ export function createBarkTexture() {
   tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
+
+/**
+ * Alpha-cutout 3D pine/deodar needle bough texture
+ */
+export function createPineFoliageTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Woody central twig
+  ctx.strokeStyle = '#3d2c1e';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(128, 250);
+  ctx.lineTo(128, 18);
+  ctx.stroke();
+
+  // Dense individual pine needle clusters radiating out
+  for (let i = 0; i < 420; i++) {
+    const y = 20 + Math.random() * 215;
+    const spread = 18 + (y / 256) * 86;
+    const side = Math.random() > 0.5 ? 1 : -1;
+    const x1 = 128 + (Math.random() - 0.5) * 14;
+    const x2 = 128 + side * (12 + Math.random() * spread);
+    const y2 = y - 14 - Math.random() * 26;
+
+    const r = 34 + Math.floor(Math.random() * 34);
+    const g = 58 + Math.floor(Math.random() * 44);
+    const b = 26 + Math.floor(Math.random() * 20);
+    ctx.strokeStyle = `rgb(${r},${g},${b})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * Alpha-cutout 3D broadleaf Himalayan oak/maple leaf cluster texture
+ */
+export function createBroadleafTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 110; i++) {
+    const cx = 36 + Math.random() * 184;
+    const cy = 36 + Math.random() * 184;
+    const rx = 12 + Math.random() * 16;
+    const ry = 7 + Math.random() * 10;
+    const angle = Math.random() * Math.PI * 2;
+    const r = 48 + Math.floor(Math.random() * 42);
+    const g = 74 + Math.floor(Math.random() * 48);
+    const b = 28 + Math.floor(Math.random() * 24);
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, angle, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  return tex;
+}
+

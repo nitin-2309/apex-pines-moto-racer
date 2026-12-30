@@ -261,6 +261,66 @@ function SunbeamsSystem({ raceStateRef, enabled }) {
   );
 }
 
+function FallingLeavesSystem({ raceStateRef }) {
+  const count = 48;
+  const pointsRef = useRef();
+
+  const { pos, phases } = useMemo(() => {
+    const p = new Float32Array(count * 3);
+    const ph = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      p[i * 3 + 0] = (Math.random() - 0.5) * 45;
+      p[i * 3 + 1] = 2 + Math.random() * 14;
+      p[i * 3 + 2] = (Math.random() - 0.5) * 45;
+      ph[i] = Math.random() * Math.PI * 2;
+    }
+    return { pos: p, phases: ph };
+  }, []);
+
+  useFrame((state, rawDelta) => {
+    if (!pointsRef.current || !raceStateRef.current) return;
+    const dt = Math.min(rawDelta, 0.05);
+    const t = state.clock.elapsedTime;
+    const attr = pointsRef.current.geometry.attributes.position;
+    const arr = attr.array;
+    const center = raceStateRef.current.playerPos;
+
+    for (let i = 0; i < count; i++) {
+      const idx = i * 3;
+      arr[idx + 0] += Math.sin(t * 1.4 + phases[i]) * 0.9 * dt;
+      arr[idx + 1] -= (1.1 + (i % 3) * 0.25) * dt;
+      arr[idx + 2] += Math.cos(t * 1.1 + phases[i]) * 0.7 * dt;
+
+      if (arr[idx + 1] < center.y - 1) {
+        arr[idx + 0] = center.x + (Math.random() - 0.5) * 42;
+        arr[idx + 1] = center.y + 10 + Math.random() * 8;
+        arr[idx + 2] = center.z + (Math.random() - 0.5) * 42;
+      }
+    }
+    attr.needsUpdate = true;
+  });
+
+  return (
+    <points ref={pointsRef} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          count={count}
+          array={pos}
+          itemSize={3}
+        />
+      </bufferGeometry>
+      <pointsMaterial
+        color="#b58d4c"
+        size={0.18}
+        transparent
+        opacity={0.72}
+        depthWrite={false}
+      />
+    </points>
+  );
+}
+
 export default function WeatherAndLighting({ weather, raceStateRef }) {
   const sunLightRef = useRef();
   const sunTargetRef = useRef();
@@ -338,7 +398,8 @@ export default function WeatherAndLighting({ weather, raceStateRef }) {
         />
       </Environment>
 
-      {/* Rain, Puddle Water Splashes & Road Gravel/Dust Particles */}
+      {/* Falling Leaves, Rain, Puddle Water Splashes & Road Gravel/Dust Particles */}
+      <FallingLeavesSystem raceStateRef={raceStateRef} />
       <RainSystem count={weather.rainCount} />
       <PuddleSplashSystem raceStateRef={raceStateRef} />
       <DirtKickupSystem raceStateRef={raceStateRef} />
