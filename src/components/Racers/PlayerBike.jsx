@@ -186,32 +186,33 @@ export default function PlayerBike({
     }
     const effectiveGrip = inPuddle ? grip * 0.8 : grip;
 
-    // Track info & mountain slope physics
+    // Track info & mountain slope physics (uphill torque limitation + downhill pull)
     const currentTrack = getNearestTrackInfo(phys.pos.x, phys.pos.z, phys.t);
-    const slopeGravity = -currentTrack.slope * 9.5; // Uphill resists, downhill assists
+    const slopeGravity = -currentTrack.slope * 12.5;
+    const uphillTorqueFactor = currentTrack.slope > 0.05 ? Math.max(0.68, 1 - currentTrack.slope * 1.1) : 1.0;
 
-    const maxForwardSpeed = 38.5 * (inPuddle ? 0.92 : 1.0); // ~138 km/h realistic mountain pass pace
-    const maxReverseSpeed = -8.5;
+    const maxForwardSpeed = 36.0 * uphillTorqueFactor * (inPuddle ? 0.92 : 1.0);
+    const maxReverseSpeed = -7.5;
     let targetPitch = 0;
     let isBraking = false;
 
     if (canControl) {
       if (keys.accel) {
-        const accelForce = (18.5 - Math.max(0, phys.speed) * 0.32) * effectiveGrip;
-        phys.speed = Math.min(maxForwardSpeed, phys.speed + (accelForce + slopeGravity * 0.45) * dt);
-        targetPitch = 0.032; // Subtle rear squat
+        const accelForce = (17.0 * uphillTorqueFactor - Math.max(0, phys.speed) * 0.34) * effectiveGrip;
+        phys.speed = Math.min(maxForwardSpeed, phys.speed + (accelForce + slopeGravity * 0.5) * dt);
+        targetPitch = 0.032;
       } else if (keys.reverse) {
         if (phys.speed > 0.4) {
           phys.speed = Math.max(0, phys.speed - 28.0 * effectiveGrip * dt);
           isBraking = true;
-          targetPitch = -0.048; // Front fork dive under braking
+          targetPitch = -0.048;
         } else {
-          phys.speed = Math.max(maxReverseSpeed, phys.speed - 10.0 * dt);
+          phys.speed = Math.max(maxReverseSpeed, phys.speed - 9.5 * dt);
           isBraking = true;
         }
       } else {
-        const drag = 4.2 + Math.abs(phys.speed) * 0.09;
-        phys.speed += slopeGravity * 0.35 * dt;
+        const drag = 4.0 + Math.abs(phys.speed) * 0.09;
+        phys.speed += slopeGravity * 0.4 * dt;
         if (phys.speed > 0) {
           phys.speed = Math.max(0, phys.speed - drag * dt);
         } else if (phys.speed < 0) {
@@ -221,13 +222,14 @@ export default function PlayerBike({
 
       // Smooth continuous steering
       const targetSteer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-      phys.steerInput = THREE.MathUtils.lerp(phys.steerInput, targetSteer, dt * 6.5);
+      phys.steerInput = THREE.MathUtils.lerp(phys.steerInput, targetSteer, dt * 6.2);
     }
 
-    // Natural speed-dependent steering rate
-    const speedFactor = Math.min(1, Math.abs(phys.speed) / 8.0);
+    // Tight low-speed hairpin turning radius vs wide high-speed sweeping arc
+    const speedFactor = Math.min(1, Math.abs(phys.speed) / 5.5);
+    const speedNormTurn = Math.min(1, Math.abs(phys.speed) / 36.0);
     const reverseSign = phys.speed >= -0.1 ? 1 : -1;
-    const turnRate = 1.65 * effectiveGrip * speedFactor * reverseSign;
+    const turnRate = 2.35 * (1.28 - 0.52 * speedNormTurn) * effectiveGrip * speedFactor * reverseSign;
     phys.yaw += phys.steerInput * turnRate * dt;
 
     const forwardX = -Math.sin(phys.yaw);
@@ -300,14 +302,15 @@ export default function PlayerBike({
     }
 
     // === CINEMATIC / THIRD-PERSON MOUNTAIN CAMERA ===
-    const speedNorm = Math.min(1, Math.abs(phys.speed) / 38.5);
+    const speedNorm = Math.min(1, Math.abs(phys.speed) / 36.0);
     const camDist = cinematicCam ? 6.8 + speedNorm * 0.9 : 4.8 + speedNorm * 0.7;
-    const camHeight = (cinematicCam ? 2.85 : 2.15) - trackInfo.slope * 1.4;
+    const camHeight = (cinematicCam ? 2.85 : 2.15) - trackInfo.slope * 1.6;
+    const microVib = Math.sin(state.clock.elapsedTime * 28) * 0.012 * speedNorm;
 
     const camYaw = phys.yaw - leanRef.current * 0.22;
     _camTargetPos.set(
       phys.pos.x + Math.sin(camYaw) * camDist,
-      phys.pos.y + camHeight,
+      phys.pos.y + camHeight + microVib,
       phys.pos.z + Math.cos(camYaw) * camDist
     );
 

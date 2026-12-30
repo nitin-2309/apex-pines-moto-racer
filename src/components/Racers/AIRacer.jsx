@@ -87,31 +87,29 @@ export default function AIRacer({
       lookAheadT
     );
 
-    // Slow down naturally before sharp mountain bends
-    const curveSlowdown = Math.min(0.42, lookAheadInfo.sample.curvature * 1.65);
+    // Slow down noticeably before sharp mountain hairpin turns
+    const curveSlowdown = Math.min(0.62, lookAheadInfo.sample.curvature * 1.85);
 
-    // Stay in a comfortable group ride near the player's speed
+    // Stay in a relaxed group ride near the player's speed
     const player = raceStateRef.current?.racers?.player;
     const playerT = player?.t ?? 0;
     const playerSpeed = player?.speed ?? 0;
 
-    // Shortest signed distance along closed loop [-0.5, 0.5]
     let tDiff = playerT - ai.t;
     if (tDiff > 0.5) tDiff -= 1;
     if (tDiff < -0.5) tDiff += 1;
 
-    // Gentle touring pace that matches player's cruise speed without disappearing
-    const cruiseBase = Math.max(12.0, Math.min(35.0, playerSpeed > 4 ? playerSpeed * 0.98 : config.baseSpeed * 0.65));
-    const paceAdjust = THREE.MathUtils.clamp(tDiff * 180.0, -8.5, 9.5);
-    const gentleWave = Math.sin(time * 0.45 + config.laneOffset) * 1.1;
+    const cruiseBase = Math.max(9.0, Math.min(26.0, playerSpeed > 3 ? playerSpeed * 0.96 : config.baseSpeed * 0.55));
+    const paceAdjust = THREE.MathUtils.clamp(tDiff * 160.0, -7.0, 8.0);
+    const gentleWave = Math.sin(time * 0.4 + config.laneOffset) * 0.9;
 
     let targetSpeed =
       (cruiseBase + paceAdjust + gentleWave) *
       (1 - curveSlowdown) *
       weather.gripMultiplier;
 
-    if (playerSpeed < 1.5 && Math.abs(tDiff) < 0.015) {
-      targetSpeed = Math.min(targetSpeed, 6.0);
+    if (playerSpeed < 1.2 && Math.abs(tDiff) < 0.012) {
+      targetSpeed = Math.min(targetSpeed, 4.5);
     }
 
     // Safe spacing & collision avoidance with player and other riders

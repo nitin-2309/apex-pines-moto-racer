@@ -174,12 +174,12 @@ export default function ForestTerrain({ wetness = 0.45 }) {
   const barkTexture = useMemo(() => createBarkTexture(), []);
 
   const terrainGeometry = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(1100, 1100, 88, 88);
+    const geo = new THREE.PlaneGeometry(1150, 1150, 104, 104);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i) + 130;
-      const z = pos.getZ(i) + 10;
+      const x = pos.getX(i) + 125;
+      const z = pos.getZ(i) + 0;
       pos.setX(i, x);
       pos.setZ(i, z);
       pos.setY(i, getTerrainHeight(x, z));
@@ -188,37 +188,41 @@ export default function ForestTerrain({ wetness = 0.45 }) {
     return geo;
   }, []);
 
-  const { trees, rocks, bushes, grass } = useMemo(() => {
+  const { trees, rocks, bushes, grass, logs } = useMemo(() => {
     const rand = mulberry32(7331);
     const treeList = [];
     const rockList = [];
     const bushList = [];
     const grassList = [];
+    const logList = [];
 
-    // 1. Himalayan deodar/pine forest along mountain slopes (leaving cliff views open)
-    for (let i = 0; i < TRACK_SAMPLES.length; i += 3) {
+    // 1. Himalayan deodar/pine forest along mountain slopes (exposing high cliff views)
+    for (let i = 0; i < TRACK_SAMPLES.length; i += 4) {
       const s = TRACK_SAMPLES[i];
       for (const side of [-1, 1]) {
-        // Leave occasional scenic mountain valley overlooks open
-        if (side === -1 && s.point.y > 22 && rand() < 0.55) continue;
+        // Expose steep cliff views down into the valley on high mountain sections
+        if (side === -1 && s.point.y > 26 && rand() < 0.72) continue;
 
-        if (rand() < 0.78) {
-          const dist = WALL_OFFSET + 2.5 + rand() * 8.0;
-          const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 3.0;
-          const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 3.0;
-          if (!isNearTrack(x, z, WALL_OFFSET + 2.0) && !isInsideRiver(x, z)) {
+        if (rand() < 0.8) {
+          const dist = WALL_OFFSET + 2.6 + rand() * 9.0;
+          const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 3.5;
+          const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 3.5;
+          if (!isNearTrack(x, z, WALL_OFFSET + 2.2) && !isInsideRiver(x, z)) {
             treeList.push({
               x,
               y: getTerrainHeight(x, z),
               z,
-              scale: 0.95 + rand() * 0.9,
+              scale: 0.85 + rand() * 1.15,
+              widthScale: 0.8 + rand() * 0.45,
               rotY: rand() * Math.PI * 2,
+              leanX: (rand() - 0.5) * 0.1,
+              leanZ: (rand() - 0.5) * 0.1,
               hueShift: rand(),
             });
           }
         }
         if (rand() < 0.65) {
-          const dist = WALL_OFFSET + 12 + rand() * 24;
+          const dist = WALL_OFFSET + 13 + rand() * 26;
           const x = s.point.x + s.right.x * side * dist + (rand() - 0.5) * 6;
           const z = s.point.z + s.right.z * side * dist + (rand() - 0.5) * 6;
           if (!isNearTrack(x, z, WALL_OFFSET + 3.5) && !isInsideRiver(x, z)) {
@@ -226,27 +230,30 @@ export default function ForestTerrain({ wetness = 0.45 }) {
               x,
               y: getTerrainHeight(x, z),
               z,
-              scale: 1.1 + rand() * 1.0,
+              scale: 1.0 + rand() * 1.2,
+              widthScale: 0.85 + rand() * 0.4,
               rotY: rand() * Math.PI * 2,
+              leanX: (rand() - 0.5) * 0.08,
+              leanZ: (rand() - 0.5) * 0.08,
               hueShift: rand(),
             });
           }
         }
       }
 
-      // Roadside boulders & mountain scrub
-      if (i % 3 === 0) {
+      // Roadside boulders, loose stones & mountain scrub
+      if (i % 4 === 0) {
         const side = rand() > 0.5 ? 1 : -1;
-        const dist = WALL_OFFSET + 1.2 + rand() * 7.0;
+        const dist = WALL_OFFSET + 0.9 + rand() * 7.5;
         const x = s.point.x + s.right.x * side * dist;
         const z = s.point.z + s.right.z * side * dist;
-        if (!isNearTrack(x, z, WALL_OFFSET + 0.9) && !isInsideRiver(x, z)) {
-          if (rand() > 0.48) {
+        if (!isNearTrack(x, z, WALL_OFFSET + 0.65) && !isInsideRiver(x, z)) {
+          if (rand() > 0.42) {
             rockList.push({
               x,
               y: getTerrainHeight(x, z),
               z,
-              scale: 0.65 + rand() * 1.4,
+              scale: 0.55 + rand() * 1.7,
               rotY: rand() * Math.PI * 2,
               hueShift: rand(),
             });
@@ -255,16 +262,33 @@ export default function ForestTerrain({ wetness = 0.45 }) {
               x,
               y: getTerrainHeight(x, z),
               z,
-              scale: 0.6 + rand() * 0.85,
+              scale: 0.55 + rand() * 0.95,
               hueShift: rand(),
             });
           }
         }
       }
 
+      // Occasional fallen branches / logs in the forest
+      if (i % 24 === 0 && rand() > 0.3) {
+        const side = rand() > 0.5 ? 1 : -1;
+        const dist = WALL_OFFSET + 2.2 + rand() * 6.0;
+        const x = s.point.x + s.right.x * side * dist;
+        const z = s.point.z + s.right.z * side * dist;
+        if (!isNearTrack(x, z, WALL_OFFSET + 1.5) && !isInsideRiver(x, z)) {
+          logList.push({
+            x,
+            y: getTerrainHeight(x, z) + 0.14,
+            z,
+            rotY: rand() * Math.PI,
+            scale: 0.8 + rand() * 0.9,
+          });
+        }
+      }
+
       // Roadside mountain grass tufts
       const gSide = rand() > 0.5 ? 1 : -1;
-      const gDist = WALL_OFFSET + 0.4 + rand() * 4.5;
+      const gDist = WALL_OFFSET + 0.35 + rand() * 4.5;
       const gx = s.point.x + s.right.x * gSide * gDist;
       const gz = s.point.z + s.right.z * gSide * gDist;
       if (!isInsideRiver(gx, gz)) {
@@ -272,7 +296,7 @@ export default function ForestTerrain({ wetness = 0.45 }) {
           x: gx,
           y: getTerrainHeight(gx, gz),
           z: gz,
-          scale: 0.65 + rand() * 0.8,
+          scale: 0.65 + rand() * 0.85,
           rotY: rand() * Math.PI,
         });
       }
@@ -282,19 +306,22 @@ export default function ForestTerrain({ wetness = 0.45 }) {
     for (let i = 0; i < 240; i++) {
       const x = -260 + rand() * 780;
       const z = -340 + rand() * 720;
-      if (!isNearTrack(x, z, WALL_OFFSET + 7.0) && !isInsideRiver(x, z)) {
+      if (!isNearTrack(x, z, WALL_OFFSET + 7.5) && !isInsideRiver(x, z)) {
         treeList.push({
           x,
           y: getTerrainHeight(x, z),
           z,
-          scale: 1.1 + rand() * 1.2,
+          scale: 1.0 + rand() * 1.35,
+          widthScale: 0.85 + rand() * 0.4,
           rotY: rand() * Math.PI * 2,
+          leanX: (rand() - 0.5) * 0.08,
+          leanZ: (rand() - 0.5) * 0.08,
           hueShift: rand(),
         });
       }
     }
 
-    return { trees: treeList, rocks: rockList, bushes: bushList, grass: grassList };
+    return { trees: treeList, rocks: rockList, bushes: bushList, grass: grassList, logs: logList };
   }, []);
 
   const trunkRef = useRef();
@@ -304,6 +331,7 @@ export default function ForestTerrain({ wetness = 0.45 }) {
   const rockRef = useRef();
   const bushRef = useRef();
   const grassRef = useRef();
+  const logRef = useRef();
 
   useLayoutEffect(() => {
     const dummy = new THREE.Object3D();
@@ -311,27 +339,26 @@ export default function ForestTerrain({ wetness = 0.45 }) {
 
     trees.forEach((t, i) => {
       dummy.position.set(t.x, t.y + 3.2 * t.scale, t.z);
-      dummy.rotation.set(0, t.rotY, 0);
-      dummy.scale.set(t.scale, t.scale, t.scale);
+      dummy.rotation.set(t.leanX, t.rotY, t.leanZ);
+      dummy.scale.set(t.scale * t.widthScale, t.scale, t.scale * t.widthScale);
       dummy.updateMatrix();
       trunkRef.current.setMatrixAt(i, dummy.matrix);
 
       dummy.position.set(t.x, t.y + 6.4 * t.scale, t.z);
-      dummy.scale.set(t.scale, t.scale, t.scale);
+      dummy.scale.set(t.scale * t.widthScale, t.scale, t.scale * t.widthScale);
       dummy.updateMatrix();
       foliageLowRef.current.setMatrixAt(i, dummy.matrix);
 
       dummy.position.set(t.x, t.y + 9.4 * t.scale, t.z);
-      dummy.scale.set(t.scale * 0.82, t.scale * 0.9, t.scale * 0.82);
+      dummy.scale.set(t.scale * 0.82 * t.widthScale, t.scale * 0.9, t.scale * 0.82 * t.widthScale);
       dummy.updateMatrix();
       foliageMidRef.current.setMatrixAt(i, dummy.matrix);
 
       dummy.position.set(t.x, t.y + 12.0 * t.scale, t.z);
-      dummy.scale.set(t.scale * 0.6, t.scale * 0.8, t.scale * 0.6);
+      dummy.scale.set(t.scale * 0.6 * t.widthScale, t.scale * 0.8, t.scale * 0.6 * t.widthScale);
       dummy.updateMatrix();
       foliageTopRef.current.setMatrixAt(i, dummy.matrix);
 
-      // Natural Himalayan deodar/pine tones (muted deep cedar to olive)
       color.setHSL(0.28 + t.hueShift * 0.05, 0.28 + t.hueShift * 0.1, 0.14 + t.hueShift * 0.08);
       foliageLowRef.current.setColorAt(i, color);
       color.offsetHSL(0, 0.02, 0.03);
@@ -379,7 +406,16 @@ export default function ForestTerrain({ wetness = 0.45 }) {
       grassRef.current.setMatrixAt(i, dummy.matrix);
     });
     grassRef.current.instanceMatrix.needsUpdate = true;
-  }, [trees, rocks, bushes, grass]);
+
+    logs.forEach((l, i) => {
+      dummy.position.set(l.x, l.y, l.z);
+      dummy.rotation.set(0, l.rotY, Math.PI / 2);
+      dummy.scale.set(l.scale, l.scale, l.scale);
+      dummy.updateMatrix();
+      logRef.current.setMatrixAt(i, dummy.matrix);
+    });
+    logRef.current.instanceMatrix.needsUpdate = true;
+  }, [trees, rocks, bushes, grass, logs]);
 
   // Subtle mountain wind sway on roadside grass
   useFrame((state) => {
@@ -479,6 +515,12 @@ export default function ForestTerrain({ wetness = 0.45 }) {
       <instancedMesh ref={grassRef} args={[null, null, grass.length]}>
         <coneGeometry args={[0.32, 0.65, 4]} />
         <meshStandardMaterial color="#4a5d32" roughness={0.9} />
+      </instancedMesh>
+
+      {/* Fallen Forest Branches & Logs */}
+      <instancedMesh ref={logRef} args={[null, null, logs.length]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.14, 0.19, 3.2, 7]} />
+        <meshStandardMaterial map={barkTexture} roughness={0.95} />
       </instancedMesh>
 
       {/* Massive Snow-Capped Himalayan Peaks */}

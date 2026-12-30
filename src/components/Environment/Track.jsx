@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { MeshReflectorMaterial } from '@react-three/drei';
 import {
   TRACK_CURVE,
-  TRACK_SAMPLES,
   PUDDLES,
   createRoadTexture,
 } from '../../game/trackUtils';
@@ -12,9 +11,9 @@ import { TRACK_HALF_WIDTH } from '../../game/constants';
 export default function Track({ wetness = 0.45 }) {
   const roadTexture = useMemo(() => createRoadTexture(wetness), [wetness]);
 
-  // Continuous winding mountain road with natural subtle width variations
+  // Continuous winding mountain road with organic irregular edges & 900 segments for crisp hairpins
   const { roadGeometry, shoulderLeftGeo, shoulderRightGeo } = useMemo(() => {
-    const segments = 640;
+    const segments = 900;
     const positions = [];
     const normals = [];
     const uvs = [];
@@ -33,15 +32,17 @@ export default function Track({ wetness = 0.45 }) {
       const right = new THREE.Vector3().crossVectors(tangent, up).normalize();
       const normal = new THREE.Vector3().crossVectors(right, tangent).normalize();
 
-      // Natural width variation along mountain pass (narrower on steep climbs, wider on bends)
-      const widthMod = 1.0 + Math.sin(t * Math.PI * 10) * 0.12;
-      const halfW = TRACK_HALF_WIDTH * widthMod;
+      // Organic irregular mountain-road edges (erosion, rock encroachment, widening at hairpins)
+      const leftJitter = Math.sin(i * 0.37) * 0.28 + Math.cos(i * 0.91) * 0.14;
+      const rightJitter = Math.cos(i * 0.43) * 0.28 + Math.sin(i * 0.83) * 0.14;
+      const leftW = TRACK_HALF_WIDTH + leftJitter;
+      const rightW = TRACK_HALF_WIDTH + rightJitter;
 
-      const leftEdge = point.clone().addScaledVector(right, -halfW);
-      const rightEdge = point.clone().addScaledVector(right, halfW);
+      const leftEdge = point.clone().addScaledVector(right, -leftW);
+      const rightEdge = point.clone().addScaledVector(right, rightW);
 
-      positions.push(leftEdge.x, leftEdge.y + 0.02, leftEdge.z);
-      positions.push(rightEdge.x, rightEdge.y + 0.02, rightEdge.z);
+      positions.push(leftEdge.x, leftEdge.y + 0.025, leftEdge.z);
+      positions.push(rightEdge.x, rightEdge.y + 0.025, rightEdge.z);
 
       normals.push(normal.x, normal.y, normal.z);
       normals.push(normal.x, normal.y, normal.z);
@@ -50,15 +51,15 @@ export default function Track({ wetness = 0.45 }) {
       uvs.push(0, v);
       uvs.push(1, v);
 
-      // Natural gravel/dirt shoulder verges
-      const leftOuter = point.clone().addScaledVector(right, -(halfW + 1.6));
-      const rightOuter = point.clone().addScaledVector(right, halfW + 1.6);
+      // Irregular dirt/gravel erosion verges
+      const leftOuter = point.clone().addScaledVector(right, -(leftW + 1.8 + Math.sin(i * 0.5) * 0.4));
+      const rightOuter = point.clone().addScaledVector(right, rightW + 1.8 + Math.cos(i * 0.6) * 0.4);
 
-      sLeftPos.push(leftOuter.x, leftOuter.y - 0.12, leftOuter.z);
+      sLeftPos.push(leftOuter.x, leftOuter.y - 0.18, leftOuter.z);
       sLeftPos.push(leftEdge.x, leftEdge.y + 0.015, leftEdge.z);
 
       sRightPos.push(rightEdge.x, rightEdge.y + 0.015, rightEdge.z);
-      sRightPos.push(rightOuter.x, rightOuter.y - 0.12, rightOuter.z);
+      sRightPos.push(rightOuter.x, rightOuter.y - 0.18, rightOuter.z);
 
       if (i < segments) {
         const base = i * 2;
@@ -90,55 +91,25 @@ export default function Track({ wetness = 0.45 }) {
     return { roadGeometry: rGeo, shoulderLeftGeo: lGeo, shoulderRightGeo: rShGeo };
   }, []);
 
-  // Occasional weathered stone/concrete parapet blocks on steep mountain drop-offs
-  const parapetBlocks = useMemo(() => {
-    const blocks = [];
-    for (let i = 0; i < TRACK_SAMPLES.length; i += 8) {
-      const s = TRACK_SAMPLES[i];
-      if (s.point.y > 10 && (s.curvature > 0.08 || i % 16 === 0)) {
-        const pos = s.point.clone().addScaledVector(s.right, -(TRACK_HALF_WIDTH + 0.75));
-        blocks.push({
-          pos,
-          rotY: Math.atan2(s.tangent.x, s.tangent.z),
-        });
-      }
-    }
-    return blocks;
-  }, []);
-
   return (
     <group>
-      {/* Weathered Mountain Asphalt Road */}
+      {/* Weathered Mountain Road Surface */}
       <mesh geometry={roadGeometry} receiveShadow>
         <meshStandardMaterial
           map={roadTexture}
-          roughness={wetness > 0.7 ? 0.24 : 0.72}
-          metalness={wetness > 0.7 ? 0.3 : 0.06}
-          envMapIntensity={wetness > 0.7 ? 1.5 : 0.7}
+          roughness={wetness > 0.7 ? 0.24 : 0.74}
+          metalness={wetness > 0.7 ? 0.28 : 0.05}
+          envMapIntensity={wetness > 0.7 ? 1.4 : 0.65}
         />
       </mesh>
 
-      {/* Natural Gravel & Dirt Road Verges */}
+      {/* Natural Eroded Gravel & Dirt Verges */}
       <mesh geometry={shoulderLeftGeo} receiveShadow>
-        <meshStandardMaterial color="#524638" roughness={0.95} />
+        <meshStandardMaterial color="#54483a" roughness={0.96} />
       </mesh>
       <mesh geometry={shoulderRightGeo} receiveShadow>
-        <meshStandardMaterial color="#524638" roughness={0.95} />
+        <meshStandardMaterial color="#54483a" roughness={0.96} />
       </mesh>
-
-      {/* Weathered Mountain Stone Parapet Blocks on Cliff Edges */}
-      {parapetBlocks.map((b, idx) => (
-        <mesh
-          key={idx}
-          position={[b.pos.x, b.pos.y + 0.32, b.pos.z]}
-          rotation={[0, b.rotY, 0]}
-          castShadow
-          receiveShadow
-        >
-          <boxGeometry args={[0.38, 0.65, 1.35]} />
-          <meshStandardMaterial color="#6e7173" roughness={0.9} />
-        </mesh>
-      ))}
 
       {/* Reflective Mountain Road Puddles */}
       {PUDDLES.map((puddle) => (
@@ -158,9 +129,9 @@ export default function Track({ wetness = 0.45 }) {
         </mesh>
       ))}
 
-      {/* Natural Mountain River Stream in the Valley Below with Planar Reflections */}
-      <mesh position={[-145, -3.2, -25]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[56, 40]} />
+      {/* Natural Mountain River Stream in the Deep Valley Below */}
+      <mesh position={[-145, -11.5, -25]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[58, 40]} />
         <MeshReflectorMaterial
           resolution={192}
           mixBlur={0.25}

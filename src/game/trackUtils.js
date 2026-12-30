@@ -4,7 +4,7 @@ import { TRACK_CONTROL_POINTS, TRACK_HALF_WIDTH, PUDDLE_CONFIGS } from './consta
 export const TRACK_CURVE = new THREE.CatmullRomCurve3(TRACK_CONTROL_POINTS, true, 'catmullrom', 0.5);
 export const TRACK_LENGTH = TRACK_CURVE.getLength();
 
-const SAMPLE_COUNT = 1000;
+const SAMPLE_COUNT = 1600;
 export const TRACK_SAMPLES = [];
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -16,8 +16,8 @@ for (let i = 0; i < SAMPLE_COUNT; i++) {
   const right = new THREE.Vector3().crossVectors(tangent, UP).normalize();
   const normal = new THREE.Vector3().crossVectors(right, tangent).normalize();
 
-  const tPrev = (t - 0.01 + 1) % 1;
-  const tNext = (t + 0.01) % 1;
+  const tPrev = (t - 0.008 + 1) % 1;
+  const tNext = (t + 0.008) % 1;
   const tanPrev = TRACK_CURVE.getTangentAt(tPrev);
   const tanNext = TRACK_CURVE.getTangentAt(tNext);
   const curvature = tanPrev.distanceTo(tanNext);
@@ -41,7 +41,7 @@ export function getNearestTrackInfo(x, z, hintT = null) {
 
   if (hintT !== null && hintT >= 0 && hintT <= 1) {
     const centerIdx = Math.floor(hintT * SAMPLE_COUNT) % SAMPLE_COUNT;
-    const windowSize = 70;
+    const windowSize = 95;
     for (let offset = -windowSize; offset <= windowSize; offset++) {
       const idx = (centerIdx + offset + SAMPLE_COUNT) % SAMPLE_COUNT;
       const p = TRACK_SAMPLES[idx].point;
@@ -89,23 +89,23 @@ export function getNearestTrackInfo(x, z, hintT = null) {
 
 function mountainNoise(x, z) {
   return (
-    Math.sin(x * 0.011) * Math.cos(z * 0.01) * 18.0 +
-    Math.sin(x * 0.024 + z * 0.021) * 8.5 +
-    Math.cos(x * 0.055 - z * 0.048) * 3.2
+    Math.sin(x * 0.012) * Math.cos(z * 0.011) * 32.0 +
+    Math.sin(x * 0.026 + z * 0.022) * 14.0 +
+    Math.cos(x * 0.058 - z * 0.05) * 5.2
   );
 }
 
 /**
- * Computes Himalayan mountain terrain height at (x, z).
- * Conforms smoothly to the winding mountain road, with steep cliffs on one side,
- * deep valleys on the other, and massive rising mountain ranges in the distance.
+ * Computes steep Himalayan mountain terrain height at (x, z).
+ * Carves narrow road shelves into steep mountain slopes, with towering rock cliffs
+ * above and deep valleys plunging far below the road.
  */
 export function getTerrainHeight(x, z) {
   let minDistSq = Infinity;
   let nearestY = 0;
   let nearestSample = TRACK_SAMPLES[0];
 
-  for (let i = 0; i < SAMPLE_COUNT; i += 6) {
+  for (let i = 0; i < SAMPLE_COUNT; i += 8) {
     const s = TRACK_SAMPLES[i];
     const p = s.point;
     const dx = x - p.x;
@@ -119,35 +119,38 @@ export function getTerrainHeight(x, z) {
   }
 
   const dist = Math.sqrt(minDistSq);
-  const roadEdge = TRACK_HALF_WIDTH + 1.8;
+  const roadEdge = TRACK_HALF_WIDTH + 1.2;
 
-  // Deep mountain river valley depression on the west side
+  // Deep mountain river gorge on the west side
   const riverDx = x - -145;
   const riverDz = z - -25;
   const riverDist = Math.sqrt(riverDx * riverDx + riverDz * riverDz);
-  if (riverDist < 62 && dist > roadEdge + 4) {
-    const riverBlend = Math.max(0, 1 - riverDist / 62);
-    return -5.5 * riverBlend + nearestY * (1 - riverBlend) * 0.25;
+  if (riverDist < 65 && dist > roadEdge + 4) {
+    const riverBlend = Math.max(0, 1 - riverDist / 65);
+    return -14.0 * riverBlend + nearestY * (1 - riverBlend) * 0.15;
   }
 
   if (dist <= roadEdge) {
-    return nearestY - 0.12;
+    return nearestY - 0.15;
   }
 
-  const blend = Math.min(1, (dist - roadEdge) / 34);
+  const blend = Math.min(1, (dist - roadEdge) / 26);
   const smoothBlend = blend * blend * (3 - 2 * blend);
 
-  // Asymmetric cliff / valley feel: one side rises into rocky cliff, other drops into valley
+  // Steep mountain cliff wall on one side, deep valley drop-off on the other
   const sideSign =
     (x - nearestSample.point.x) * nearestSample.right.x +
     (z - nearestSample.point.z) * nearestSample.right.z;
-  const cliffOrValley = sideSign > 0 ? Math.min(24, (dist - roadEdge) * 0.45) : -Math.min(16, (dist - roadEdge) * 0.28);
+  const cliffOrValley =
+    sideSign > 0
+      ? Math.min(85, (dist - roadEdge) * 1.15)
+      : -Math.min(68, (dist - roadEdge) * 0.85);
 
-  // Massive outer Himalayan mountain ridges
-  const radialDist = Math.sqrt((x - 130) * (x - 130) + (z - 10) * (z - 10));
-  const outerRidge = Math.max(0, (radialDist - 290) * 0.42);
+  // Massive outer Himalayan mountain massif
+  const radialDist = Math.sqrt((x - 125) * (x - 125) + (z - 0) * (z - 0));
+  const outerRidge = Math.max(0, (radialDist - 260) * 0.62);
 
-  const terrainOffset = mountainNoise(x, z) + cliffOrValley * (1 - smoothBlend * 0.35) + outerRidge;
+  const terrainOffset = mountainNoise(x, z) + cliffOrValley + outerRidge;
   return nearestY + terrainOffset * smoothBlend;
 }
 
@@ -236,28 +239,20 @@ export function createRoadTexture(wetness = 0.5) {
     ctx.fill();
   }
 
-  // Faded broken center line (worn out in places)
-  ctx.fillStyle = 'rgba(224, 206, 150, 0.42)';
-  for (let y = 24; y < 512; y += 128) {
-    if (Math.random() > 0.2) {
-      ctx.fillRect(252, y, 8, 44);
-    }
-  }
-
-  // Dirt, dust, and gravel accumulation along road edges
-  const leftDirt = ctx.createLinearGradient(0, 0, 72, 0);
-  leftDirt.addColorStop(0, 'rgba(84, 70, 52, 0.95)');
-  leftDirt.addColorStop(0.5, 'rgba(74, 62, 48, 0.55)');
-  leftDirt.addColorStop(1, 'rgba(74, 62, 48, 0)');
+  // Irregular dirt, gravel, and loose-stone erosion encroaching on edges
+  const leftDirt = ctx.createLinearGradient(0, 0, 96, 0);
+  leftDirt.addColorStop(0, 'rgba(78, 66, 52, 0.98)');
+  leftDirt.addColorStop(0.55, 'rgba(68, 58, 46, 0.68)');
+  leftDirt.addColorStop(1, 'rgba(68, 58, 46, 0)');
   ctx.fillStyle = leftDirt;
-  ctx.fillRect(0, 0, 72, 512);
+  ctx.fillRect(0, 0, 96, 512);
 
-  const rightDirt = ctx.createLinearGradient(440, 0, 512, 0);
-  rightDirt.addColorStop(0, 'rgba(74, 62, 48, 0)');
-  rightDirt.addColorStop(0.5, 'rgba(74, 62, 48, 0.55)');
-  rightDirt.addColorStop(1, 'rgba(84, 70, 52, 0.95)');
+  const rightDirt = ctx.createLinearGradient(416, 0, 512, 0);
+  rightDirt.addColorStop(0, 'rgba(68, 58, 46, 0)');
+  rightDirt.addColorStop(0.45, 'rgba(68, 58, 46, 0.68)');
+  rightDirt.addColorStop(1, 'rgba(78, 66, 52, 0.98)');
   ctx.fillStyle = rightDirt;
-  ctx.fillRect(440, 0, 72, 512);
+  ctx.fillRect(416, 0, 96, 512);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;

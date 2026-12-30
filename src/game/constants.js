@@ -1,61 +1,94 @@
 import * as THREE from 'three';
 
-export const ROAD_WIDTH = 7.4;
+export const ROAD_WIDTH = 5.6;
 export const TRACK_HALF_WIDTH = ROAD_WIDTH / 2;
-export const WALL_OFFSET = TRACK_HALF_WIDTH + 1.4;
+export const WALL_OFFSET = TRACK_HALF_WIDTH + 1.1;
 
-// Sweeping Himalayan mountain pass: climbs from misty river valley (y=0) up to high ridge (y=46m),
-// winds through U-shaped mountain bends and hairpins, and descends back into the valley.
+// Genuine Himalayan Mountain Switchback Route:
+// Climbs steeply from river valley (y=2m) through stacked 180-degree hairpin U-turns
+// (7-9m radius) up to high mountain ridge (y=138m), then descends through forest switchbacks.
 export const TRACK_CONTROL_POINTS = [
-  new THREE.Vector3(0, 0.5, 0),
-  new THREE.Vector3(4, 1.5, -90),
-  new THREE.Vector3(32, 5.0, -175),
-  new THREE.Vector3(95, 11.0, -230),
-  // Hairpin U-Bend Climbing East
-  new THREE.Vector3(165, 16.5, -245),
-  new THREE.Vector3(188, 21.0, -195),
-  new THREE.Vector3(142, 26.0, -150),
-  // High Cliff Traverse
-  new THREE.Vector3(195, 32.0, -95),
-  new THREE.Vector3(275, 38.5, -110),
-  // Mountain Summit Ridge & U-Turn
-  new THREE.Vector3(335, 44.0, -55),
-  new THREE.Vector3(320, 46.0, 18),
-  new THREE.Vector3(250, 42.0, 42),
-  // Descending Switchbacks
-  new THREE.Vector3(272, 34.0, 118),
-  new THREE.Vector3(215, 27.0, 185),
-  new THREE.Vector3(140, 21.0, 165),
-  // Valley Descent & Waterfall Bend
-  new THREE.Vector3(122, 14.5, 235),
-  new THREE.Vector3(45, 9.0, 260),
-  new THREE.Vector3(-25, 4.5, 210),
-  new THREE.Vector3(-55, 1.8, 125),
-  new THREE.Vector3(-25, 0.6, 55),
+  // Valley floor start
+  new THREE.Vector3(0, 2, 0),
+  new THREE.Vector3(2, 4, -55),
+  new THREE.Vector3(16, 9, -110),
+
+  // === HAIRPIN #1 (180-deg tight switchback climbing North-East) ===
+  new THREE.Vector3(38, 15, -155),
+  new THREE.Vector3(46, 17, -166), // Apex entry
+  new THREE.Vector3(39, 19, -174), // Tight 180° apex (~8m radius)
+  new THREE.Vector3(27, 21, -167), // Exit climbing opposite direction
+  new THREE.Vector3(10, 26, -135),
+
+  // === HAIRPIN #2 (180-deg stacked switchback above Hairpin #1) ===
+  new THREE.Vector3(-12, 33, -108),
+  new THREE.Vector3(-22, 35, -102), // Entry
+  new THREE.Vector3(-24, 37, -113), // Tight 180° apex
+  new THREE.Vector3(-13, 39, -120), // Exit
+  new THREE.Vector3(28, 46, -115),
+  new THREE.Vector3(85, 56, -128),
+
+  // === HAIRPIN #3 (Steep cliff switchback climbing to summit) ===
+  new THREE.Vector3(135, 68, -145),
+  new THREE.Vector3(146, 71, -148),
+  new THREE.Vector3(149, 73, -137), // Tight 180° apex
+  new THREE.Vector3(138, 76, -131),
+  new THREE.Vector3(98, 86, -105),
+
+  // === HIGH MOUNTAIN CLIFF TRAVERSE & HAIRPIN #4 ===
+  new THREE.Vector3(135, 98, -62),
+  new THREE.Vector3(195, 114, -48),
+  new THREE.Vector3(245, 128, -58),
+  new THREE.Vector3(256, 131, -54),
+  new THREE.Vector3(254, 134, -42), // Tight 180° summit hairpin
+  new THREE.Vector3(242, 136, -39),
+
+  // === SUMMIT RIDGE (y = 138m) ===
+  new THREE.Vector3(205, 138, -10),
+  new THREE.Vector3(228, 132, 48),
+
+  // === STEEP DESCENT SWITCHBACK #5 ===
+  new THREE.Vector3(255, 116, 95),
+  new THREE.Vector3(260, 113, 106),
+  new THREE.Vector3(249, 110, 112), // Tight 180° descent hairpin
+  new THREE.Vector3(238, 107, 103),
+  new THREE.Vector3(195, 92, 82),
+
+  // === FOREST VALLEY DESCENT & HAIRPIN #6 ===
+  new THREE.Vector3(148, 74, 118),
+  new THREE.Vector3(172, 58, 172),
+  new THREE.Vector3(176, 55, 183),
+  new THREE.Vector3(165, 52, 189), // Tight 180° hairpin
+  new THREE.Vector3(154, 49, 180),
+  new THREE.Vector3(115, 36, 148),
+
+  // === LOWER VALLEY & WATERFALL RETURN ===
+  new THREE.Vector3(65, 22, 165),
+  new THREE.Vector3(12, 12, 145),
+  new THREE.Vector3(-32, 6, 102),
+  new THREE.Vector3(-24, 3, 52),
 ];
 
-// Natural water puddles in low-lying and shaded sections
 export const PUDDLE_CONFIGS = [
-  { t: 0.05, offset: -1.1, radius: 2.2 },
-  { t: 0.14, offset: 1.3, radius: 2.5 },
-  { t: 0.28, offset: -0.9, radius: 2.0 },
-  { t: 0.44, offset: 1.2, radius: 2.4 },
-  { t: 0.61, offset: -1.3, radius: 2.3 },
-  { t: 0.76, offset: 1.0, radius: 2.6 },
-  { t: 0.91, offset: -0.8, radius: 2.1 },
+  { t: 0.04, offset: -0.9, radius: 1.9 },
+  { t: 0.19, offset: 1.0, radius: 2.1 },
+  { t: 0.36, offset: -0.8, radius: 1.8 },
+  { t: 0.54, offset: 0.9, radius: 2.0 },
+  { t: 0.72, offset: -1.0, radius: 2.2 },
+  { t: 0.89, offset: 0.8, radius: 1.9 },
 ];
 
 export const WEATHER_PRESETS = {
   mist: {
     id: 'mist',
     label: 'Himalayan Morning Mist',
-    description: 'Cool mountain air, dense valley fog, sunlit peaks & crisp shadows',
-    fogColor: '#9fb6c4',
-    fogDensity: 0.0036,
-    skyColor: '#8cb3cc',
-    ambientIntensity: 0.82,
-    sunIntensity: 2.2,
-    sunColor: '#fff2d6',
+    description: 'Deep valley mist, cool mountain air & natural sunlit peaks',
+    fogColor: '#9bb0bd',
+    fogDensity: 0.0042,
+    skyColor: '#88adc4',
+    ambientIntensity: 0.78,
+    sunIntensity: 2.15,
+    sunColor: '#fff0d4',
     rainCount: 0,
     wetness: 0.45,
     gripMultiplier: 0.96,
@@ -63,21 +96,21 @@ export const WEATHER_PRESETS = {
     isDay: true,
     turbidity: 6.5,
     rayleigh: 1.6,
-    sunPos: [120, 62, 85],
+    sunPos: [140, 75, 95],
   },
   rain: {
     id: 'rain',
     label: 'Monsoon Mountain Rain',
-    description: 'Steady rainfall, wet reflective asphalt, puddles & overcast mist',
-    fogColor: '#4c5b66',
-    fogDensity: 0.0062,
-    skyColor: '#3d4a54',
-    ambientIntensity: 0.62,
-    sunIntensity: 1.05,
-    sunColor: '#c2d4e0',
+    description: 'Steady rainfall, slick wet asphalt, puddles & overcast mist',
+    fogColor: '#485661',
+    fogDensity: 0.0068,
+    skyColor: '#3b4752',
+    ambientIntensity: 0.6,
+    sunIntensity: 1.0,
+    sunColor: '#c0d2de',
     rainCount: 1100,
     wetness: 1.0,
-    gripMultiplier: 0.83,
+    gripMultiplier: 0.82,
     headlightIntensity: 48,
     isDay: false,
     turbidity: 10,
@@ -87,13 +120,13 @@ export const WEATHER_PRESETS = {
   sunset: {
     id: 'sunset',
     label: 'Golden Himalayan Sunset',
-    description: 'Warm low sun, dramatic valley shadows & glowing headlights',
-    fogColor: '#7a5c54',
-    fogDensity: 0.0034,
-    skyColor: '#5c433e',
-    ambientIntensity: 0.68,
-    sunIntensity: 2.0,
-    sunColor: '#ffb570',
+    description: 'Low amber sun, deep cliff shadows & glowing headlights',
+    fogColor: '#755850',
+    fogDensity: 0.0038,
+    skyColor: '#59403b',
+    ambientIntensity: 0.65,
+    sunIntensity: 1.95,
+    sunColor: '#ffb26b',
     rainCount: 0,
     wetness: 0.35,
     gripMultiplier: 0.98,
@@ -101,11 +134,11 @@ export const WEATHER_PRESETS = {
     isDay: true,
     turbidity: 9.0,
     rayleigh: 2.4,
-    sunPos: [-160, 22, -90],
+    sunPos: [-160, 26, -90],
   },
 };
 
-// Fellow motorcyclists riding alongside the player (not aggressive racers)
+// Casual fellow riders on a mountain expedition (relaxed speeds, group riding)
 export const COMPANION_RIDERS = [
   {
     id: 'rider-1',
@@ -113,19 +146,19 @@ export const COMPANION_RIDERS = [
     color: '#2c3e50',
     helmetColor: '#e6e8eb',
     suitColor: '#1b1d22',
-    baseSpeed: 28.0,
-    laneOffset: -1.4,
-    startOffsetT: 0.003,
+    baseSpeed: 21.0,
+    laneOffset: -1.0,
+    startOffsetT: 0.004,
   },
   {
     id: 'rider-2',
     name: 'Kabir',
-    color: '#7a2e22',
+    color: '#6e2c22',
     helmetColor: '#22252a',
     suitColor: '#24201e',
-    baseSpeed: 27.5,
-    laneOffset: 1.4,
-    startOffsetT: -0.004,
+    baseSpeed: 20.5,
+    laneOffset: 1.0,
+    startOffsetT: -0.005,
   },
   {
     id: 'rider-3',
@@ -133,16 +166,16 @@ export const COMPANION_RIDERS = [
     color: '#34493b',
     helmetColor: '#c9a648',
     suitColor: '#1c1f1c',
-    baseSpeed: 28.5,
-    laneOffset: -1.2,
-    startOffsetT: -0.008,
+    baseSpeed: 21.5,
+    laneOffset: -0.8,
+    startOffsetT: -0.011,
   },
 ];
 
 export const PLAYER_CONFIG = {
   id: 'player',
   name: 'Rider',
-  color: '#1f3a52', // Deep metallic touring slate-blue
+  color: '#1f3a52',
   helmetColor: '#1a1c20',
   suitColor: '#1c1e22',
 };
